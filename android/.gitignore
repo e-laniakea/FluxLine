@@ -1,0 +1,6 @@
+build/
+.wrangler/
+*.p12
+*.dpapi
+*.jks
+*.keystore

@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "Laniakea 3.6.10 · 额度助手",
+  "version": "3.6.10",
+  "description": "一键开启额度采集，自动同步到 Laniakea 看板。可调整刷新间隔。启用 API 赠金后按计划查询当前组织余额。",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAurV+yNU3ANsNkF9GYTpw3GH/V/Du2xP7DwDT3WKf4MM24eXCmQ7uEnpH8UJxrGdKcYwP1v2sjtRw5tx28BdUh8s5yMwIMCU4nfvcY/Uzdv4igdrYK+XjE/E9cD6Ci/4ZHIeskbObTIwR+Df//RGAdNZA0WTBSou/ywTYVIPfmxiy8YgxQF+fq6iPtS2g0nxKxzFIE97nfREvAs8Mws2kYfcIkF7qEvDm7PFuj2uu8kqB/5WTbw7MsotOF4YQH8jfGepnxLpixLYQgdE2OjjiF1IheWkNVT/Gq9q6cbL4fepCVngNAjMDNfq773Gsxwm5CLzABU9onc2A5O34vPzDzQIDAQAB",
+  "minimum_chrome_version": "110",
+  "permissions": [
+    "nativeMessaging",
+    "scripting",
+    "alarms",
+    "background"
+  ],
+  "host_permissions": [
+    "https://gemini.google.com/*",
+    "https://notebook.google.com/*",
+    "https://one.google.com/*",
+    "https://flow.google.com/*",
+    "https://www.flowmusic.app/*",
+    "https://colab.research.google.com/*",
+    "https://aistudio.google.com/*"
+  ],
+  "content_scripts": [{
+    "matches": ["https://platform.openai.com/settings/organization/billing/credit-grants"],
+    "js": ["grant-page.js"],
+    "all_frames": false,
+    "run_at": "document_idle"
+  }],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "action": {
+    "default_title": "Laniakea · 额度来源",
+    "default_popup": "popup.html"
+  },
+  "icons": {
+    "20": "star20.png",
+    "64": "star64.png",
+    "128": "star128.png"
+  }
+}

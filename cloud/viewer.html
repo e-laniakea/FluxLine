@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="color-scheme" content="light dark">
+<title>Laniakea · 云端额度</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f5f7;--card:#fff;--tile:#f1f2f6;--ink:#161920;--sub:#596171;--line:#e1e4eb;--primary:#654ad8;--green:#00775e;--amber:#935508;--face:#987ae8;--fold:#582cc0}
+@media(prefers-color-scheme:dark){:root{--bg:#141414;--card:#202020;--tile:#303030;--ink:#f4f5f6;--sub:#babcc3;--line:#393939;--primary:#7959e9;--green:#74dec1;--amber:#ffca79;--face:#f1f4ff;--fold:#8d5df6}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+button,input{font:inherit;border-radius:11px;color:inherit}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 16px;border:0;background:var(--primary);color:#fff;font-weight:600;cursor:pointer;touch-action:manipulation}
+button:active:not(:disabled){filter:brightness(.9)}
+button:disabled{color:var(--sub);background:var(--tile);cursor:default}
+:focus-visible{outline:3px solid #9295f8;outline-offset:3px}
+svg{width:19px;height:19px;display:block}
+.brand{display:flex;align-items:center;font-size:21px;font-weight:660;letter-spacing:-.6px;gap:8px}
+.star{width:34px;height:34px;flex:none}
+#pair,#board{height:100vh;height:100dvh}
+#pair{display:grid;place-items:center;padding:24px 16px;overflow:auto}
+.pane{width:min(100%,392px);background:var(--card);border:1px solid var(--line);border-radius:22px;padding:28px;box-shadow:0 8px 40px #1513260b}
+h1{font-size:23px;line-height:1.35;margin:30px 0 8px}
+p{margin:6px 0;color:var(--sub);font-size:14px;line-height:1.7}
+input{width:100%;margin:18px 0 12px;min-height:48px;border:1px solid var(--line);background:var(--bg);padding:10px 13px;font-size:16px}
+#connect{width:100%;min-height:47px}
+#error{color:var(--amber);margin-top:10px}
+.fine{font-size:12px;border-top:1px solid var(--line);padding-top:17px;margin:22px 0 0}
+#board{display:flex;flex-direction:column;overflow:hidden}
+.strip{width:100%;max-width:1016px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 22px 10px}
+.row,.actions,.signal,#feedback{display:flex;align-items:center}
+.row{justify-content:space-between;gap:8px}
+.actions{gap:4px}
+.secondary{background:none;color:var(--sub);padding:0 9px;font-size:13px;font-weight:500}
+.secondary:hover{background:var(--tile);color:var(--ink)}
+.status{margin-top:9px}
+.signal{gap:7px;font-weight:600;font-size:15px}
+.signal:before{content:"";width:8px;height:8px;background:var(--sub);border-radius:50%}
+.signal[data-tone="live"]:before{background:var(--green)}
+.signal[data-tone="warn"]:before{background:var(--amber)}
+#stamp,#feedback{font-size:13px;color:var(--sub)}
+#stamp{margin-top:3px}
+#feedback{display:block;margin-top:8px;font-size:13px}
+#feedback:empty{display:none}
+#feedback[data-tone="warn"]{color:var(--amber)}
+#refresh{flex-shrink:0;font-size:14px}
+#refresh[aria-busy=true] svg{animation:turn 1.5s linear infinite}
+@keyframes turn{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#refresh[aria-busy=true] svg{animation:none}}
+#content{flex:1;min-height:0;padding-bottom:env(safe-area-inset-bottom);overflow:hidden}
+iframe{display:block;width:100%;height:100%;border:0;background:var(--bg)}
+#empty{height:100%;display:grid;place-items:center;padding:24px 24px 15vh;text-align:center;color:var(--sub)}
+@media(max-width:829px){.strip{max-width:568px;padding-left:16px;padding-right:16px}}
+@media(max-width:400px){.pane{padding:22px}.secondary{padding:0 6px;font-size:12px}.brand{font-size:19px;gap:5px}.star{width:30px;height:30px}#refresh{padding:0 12px}#stamp{font-size:12px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;height:0;width:0" aria-hidden="true"><defs>
+  <g id="ray"><path fill="var(--face)" d="M50 9 40.4 38 50 45Z"/><path fill="var(--fold)" d="M50 9 59.6 38 50 45Z"/></g>
+  <symbol id="logo" viewBox="0 0 100 100"><use href="#ray"/><use href="#ray" transform="rotate(72 50 54)"/><use href="#ray" transform="rotate(144 50 54)"/><use href="#ray" transform="rotate(216 50 54)"/><use href="#ray" transform="rotate(288 50 54)"/></symbol>
+</defs></svg>
+<main id="pair">
+  <section class="pane">
+    <div class="brand"><svg class="star" aria-hidden="true"><use href="#logo"/></svg>Laniakea</div>
+    <h1>连接云端看板</h1>
+    <p>扫描电脑端的配对二维码，或在下方粘贴这台电脑生成的完整链接。</p>
+    <input id="link" type="password" aria-label="配对链接" placeholder="粘贴配对链接" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="256" enterkeyhint="go">
+    <button id="connect" type="button">连接看板</button>
+    <p id="error" role="alert"></p>
+    <p class="fine">配对链接能查看额度和发起刷新，请勿转发。只有当前标签页会记住配对信息。</p>
+    <noscript><p>请启用 JavaScript，以便在此设备上解密看板。</p></noscript>
+  </section>
+</main>
+<main id="board" hidden>
+  <header class="strip">
+    <div class="row">
+      <div class="brand"><svg class="star" aria-hidden="true"><use href="#logo"/></svg>Laniakea</div>
+      <div class="actions"><button class="secondary" id="copy" type="button">复制配对链接</button><button class="secondary" id="forget" type="button">断开</button></div>
+    </div>
+    <div class="row status">
+      <div><div class="signal" id="signal" role="status">正在连接</div><div id="stamp">等待首次同步</div></div>
+      <button id="refresh" type="button" disabled aria-busy="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20 10a8 8 0 0 0-14-3L3 10m0-6v6h6M4 14a8 8 0 0 0 14 3l3-3m0 6v-6h-6"/>
+        </svg><span id="action">刷新</span>
+      </button>
+    </div>
+    <div id="feedback" role="status"></div>
+  </header>
+  <div id="content">
+    <div id="empty">正在读取云端快照…</div>
+    <iframe id="frame" title="额度明细" sandbox="" referrerpolicy="no-referrer" hidden></iframe>
+  </div>
+</main>
+<script>
+(() => {
+  "use strict";
+  const $=id=>document.getElementById(id);
+  const key="laniakea.viewer.v1";
+  const base=location.origin+"/#";
+  const seedPattern=/^[A-Za-z0-9_-]{43}$/;
+  let current=null;
+  function takeFragment(){
+    const value=location.hash.slice(1);
+    if(location.hash) history.replaceState(null,"","/");
+    return value;
+  }
+  const initial=takeFragment();
+  const storage={
+    read(){try{return sessionStorage.getItem(key)||""}catch{return ""}},
+    save(value){try{sessionStorage.setItem(key,value)}catch{}},
+    clear(){try{sessionStorage.removeItem(key)}catch{}}
+  };
+  function showSignal(text,tone=""){
+    $("signal").textContent=text;
+    $("signal").dataset.tone=tone;
+  }
+  function message(text,warn=false){
+    $("feedback").textContent=text;
+    $("feedback").dataset.tone=warn?"warn":"";
+  }
+  function button(text,enabled,busy=false){
+    $("action").textContent=text;
+    $("refresh").disabled=!enabled;
+    $("refresh").setAttribute("aria-busy",String(busy));
+  }
+  function clearSnapshot(){
+    $("frame").hidden=true;
+    $("frame").removeAttribute("srcdoc");
+    $("stamp").textContent="等待首次同步";
+    $("empty").hidden=false;
+    $("empty").textContent="正在读取云端快照…";
+  }
+  function disconnect(reason=""){
+    const prev=current;
+    current=null;
+    if(prev){clearTimeout(prev.timer);prev.request?.abort()}
+    storage.clear();
+    clearSnapshot();
+    $("board").hidden=true;
+    $("pair").hidden=false;
+    $("link").value="";
+    $("copy").textContent="复制配对链接";
+    $("error").textContent=reason;
+  }
+  const url64=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  async function derive(seed){
+    const digest=purpose=>crypto.subtle.digest("SHA-256",new TextEncoder().encode("laniakea-v1:"+purpose+":"+seed));
+    const token=url64(await digest("read"));
+    const enc=await crypto.subtle.importKey("raw",await digest("enc"),"AES-CBC",false,["decrypt"]);
+    const mac=await crypto.subtle.importKey("raw",await digest("mac"),{name:"HMAC",hash:"SHA-256"},false,["verify"]);
+    return {token,enc,mac};
+  }
+  async function openBlob(keys,blob){
+    if(typeof blob!=="string"||blob.length>921600||!/^[A-Za-z0-9_-]+$/.test(blob))throw Error();
+    const raw=atob(blob.replace(/-/g,"+").replace(/_/g,"/"));
+    const bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
+    if(bytes[0]!==1||bytes.length<65||(bytes.length-49)%16)throw Error();
+    if(!await crypto.subtle.verify("HMAC",keys.mac,bytes.subarray(-32),bytes.subarray(0,-32)))throw Error();
+    const plain=await crypto.subtle.decrypt({name:"AES-CBC",iv:bytes.subarray(1,17)},keys.enc,bytes.subarray(17,-32));
+    const html=new TextDecoder("utf-8",{fatal:true}).decode(plain);
+    if(!html.includes('<meta name="application-name" content="Laniakea">')||
+      !html.includes("<main ")||/<(?:script|iframe|link|a|object|embed|form|base|img|audio|video|source)\b|http-equiv\s*=\s*["']?refresh\b/i.test(html))throw Error();
+    // Keep the desktop's isolated snapshot layout; the outer bar supplies live status.
+    return html.replace("</style>",".wrap>header,.wrap>.meta{display:none}.wrap{padding-top:4px}</style>");
+  }
+  function time(ms){
+    const d=new Date(ms),pad=n=>String(n).padStart(2,"0");
+    return d.getFullYear()+"/"+pad(d.getMonth()+1)+"/"+pad(d.getDate())+" "+pad(d.getHours())+":"+pad(d.getMinutes());
+  }
+  function showState(s,data,status){
+    const {online,busy,requested,done,result}=data;
+    s.online=online;
+    s.waiting=online&&(busy||requested>done);
+    if(!s.blob)$("empty").textContent=online?"等待电脑上传第一份额度快照":"尚无快照，请在电脑上启动看板";
+    if(!online){
+      showSignal("电脑离线");
+      button("刷新",false);
+      message(s.blob?"显示上次同步的额度，电脑上线后自动更新。":"");
+      return;
+    }
+    showSignal("电脑在线","live");
+    if(s.waiting){
+      button(busy?"查询中":"已请求",false,true);
+      message(busy?"电脑正在查询各项额度，完成后自动更新。":"刷新请求已发送，等待电脑响应…");
+      return;
+    }
+    button("刷新",true);
+    if(status===429){message("刚刚刷新过，请稍后再试。",true);return}
+    if(result==="expired"||result==="failed"){
+      message(result==="expired"?"上次请求已过期。":"上次查询未完成，保留已有读数。",true);
+    }else if(result==="partial"){
+      message("部分来源未更新，请以各项时间为准。",true);
+    }else message("");
+  }
+  async function sync(s,refresh=false){
+    if(current!==s||!s.keys||document.hidden)return;
+    if(s.request){
+      // A tap during a status poll must not disappear. Recheck the desktop
+      // state after the poll and send at most one refresh.
+      if(refresh&&s.online&&!s.waiting){
+        s.queued=true;
+        button("发送中",false,true);
+      }
+      return;
+    }
+    clearTimeout(s.timer);
+    const controller=new AbortController();
+    s.request=controller;
+    const timeout=setTimeout(()=>controller.abort(),15000);
+    if(refresh){button("发送中",false,true);message("正在请求电脑刷新…")}
+    try{
+      const options={headers:{Authorization:"Bearer "+s.keys.token},cache:"no-store",
+        credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",signal:controller.signal};
+      if(refresh){
+        options.method="POST";
+        options.headers["Content-Type"]="application/json";
+        options.body="{}";
+      }
+      const response=await fetch(refresh?"/v1/refresh":"/v1/state",options);
+      if(current!==s)return;
+      if(response.status===401||response.status===403){disconnect("配对链接无效或已更换，请重新扫码。");return}
+      if(!response.ok&&!(refresh&&[409,429].includes(response.status)))throw Error();
+      const data=await response.json();
+      if(current!==s)return;
+      if(typeof data.online!=="boolean"||typeof data.busy!=="boolean"||!Number.isSafeInteger(data.updatedAt))throw Error();
+      if(!refresh){
+        if(data.blob&&data.blob!==s.blob){
+          let src;
+          try{src=await openBlob(s.keys,data.blob)}
+          catch{
+            if(current!==s)return;
+            s.online=false;
+            showSignal("快照验证失败","warn");
+            button("重试",true);
+            message("未能验证新读数，请核对配对链接。",true);
+            if(!s.blob)$("empty").textContent="快照无法解密";
+            return;
+          }
+          if(current!==s)return;
+          s.blob=data.blob;
+          $("frame").srcdoc=src;
+          $("frame").hidden=false;
+          $("empty").hidden=true;
+          $("stamp").textContent="更新于 "+time(data.updatedAt);
+        }else if(data.blob===""){
+          s.blob="";
+          clearSnapshot();
+        }
+      }
+      storage.save(s.seed);
+      showState(s,data,response.status);
+    }catch{
+      if(current!==s)return;
+      s.online=false;
+      s.waiting=false;
+      showSignal("云端暂不可达","warn");
+      button("重试",true);
+      message(s.blob?"保留上次读数，网络恢复后自动同步。":"请检查网络，稍后将自动重试。",true);
+      if(!s.blob)$("empty").textContent="等待网络恢复";
+    }finally{
+      clearTimeout(timeout);
+      s.request=null;
+      if(current===s&&!document.hidden){
+        const send=s.queued&&s.online&&!s.waiting;
+        s.queued=false;
+        if(send)sync(s,true);
+        else s.timer=setTimeout(()=>sync(s),s.waiting?4000:15000);
+      }
+    }
+  }
+  async function pair(seed){
+    disconnect();
+    if(!seedPattern.test(seed)){disconnect("请粘贴这台电脑生成的完整配对链接。");return}
+    const s={seed,online:false,waiting:false,blob:""};
+    current=s;
+    $("board").hidden=false;
+    $("pair").hidden=true;
+    showSignal("正在连接");
+    button("刷新",false);
+    message("");
+    try{s.keys=await derive(seed)}
+    catch{if(current===s)disconnect("浏览器不支持安全解密，请使用最新版浏览器打开 HTTPS 链接。");return}
+    if(current===s)sync(s);
+  }
+  $("connect").onclick=()=>{
+    const address=$("link").value.trim();
+    if(!address.startsWith(base)){disconnect("请使用此看板的完整配对链接。");return}
+    pair(address.slice(base.length));
+  };
+  $("link").onkeydown=e=>{if(e.key==="Enter")$("connect").click()};
+  $("forget").onclick=()=>disconnect();
+  $("refresh").onclick=()=>{if(current)sync(current,current.online)};
+  $("copy").onclick=async()=>{
+    const s=current;
+    if(!s)return;
+    try{
+      await navigator.clipboard.writeText(base+s.seed);
+      if(current!==s)return;
+      $("copy").textContent="已复制";
+      setTimeout(()=>{if(current===s)$("copy").textContent="复制配对链接"},2500);
+    }catch{if(current===s)message("复制失败，请在电脑端重新复制。",true)}
+  };
+  addEventListener("hashchange",()=>{const seed=takeFragment();if(seed)pair(seed)});
+  const resume=()=>{if(current&&!document.hidden)sync(current)};
+  addEventListener("online",resume);
+  addEventListener("pageshow",resume);
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden)clearTimeout(current?.timer);
+    else resume();
+  });
+  const seed=initial||storage.read();
+  if(seed)pair(seed);
+})();
+</script>
+</body>
+</html>

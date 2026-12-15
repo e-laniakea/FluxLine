@@ -1,0 +1,13 @@
+{
+  "name": "laniakea-tray",
+  "private": true,
+  "version": "3.6.10",
+  "scripts": {
+    "test": "node build.cjs --test",
+    "pack:exe": "node build.cjs",
+    "test:window": "node build.cjs --test --window",
+    "test:setup": "node build.cjs --test --onboarding",
+    "pack:release": "node build.cjs --standalone",
+    "test:release": "node build.cjs --verify-standalone"
+  }
+}
