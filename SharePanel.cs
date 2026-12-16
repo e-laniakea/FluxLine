@@ -75,7 +75,7 @@ namespace Laniakea {
                 });
                 ChatText("HTTP 明文传输。停止共享或退出后，旧链接失效。",Warning,6);
             }else{
-                ChatText("这台电脑负责自动查询。其他设备在同一局域网内扫码查看，无需再登录。请保持电脑和托盘运行。",Sub,4);
+                ChatText("这台电脑负责自动刷新。其他设备在同一局域网内扫码查看，无需再登录。请保持电脑和托盘运行。",Sub,4);
                 ChatText("仅限可信私人网络。HTTP 明文传输，持有链接的同网段设备可以查看已启用的额度。",Warning,8);
                 if(EnabledSources==Sources.None)ChatText("请先在看板中启用额度来源。",Sub,10);
                 else if(adapters.Length==0)ChatText("未找到可用的私人网络，请连接 Wi-Fi 或网线。",Sub,10);

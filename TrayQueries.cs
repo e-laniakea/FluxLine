@@ -149,7 +149,7 @@ namespace Laniakea {
             }
             ObserveBrowser();
             if(manual&&settings.Paused&&group=="common"){
-                try{settings.Save(Enabled,false);if(Enabled.Any(Sources.Grants)&&!BillingBusy)grantDue=Snapshot.Clock;}catch{window.ShowNote("无法恢复自动查询");return;}
+                try{settings.Save(Enabled,false);if(Enabled.Any(Sources.Grants)&&!BillingBusy)grantDue=Snapshot.Clock;}catch{window.ShowNote("无法恢复自动刷新");return;}
             }
             if(!CanReadPages){
                 if(manual){

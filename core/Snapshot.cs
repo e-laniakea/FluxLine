@@ -20,6 +20,10 @@ namespace Laniakea {
         internal string DisplayName=>AccountLabel.Clean(J.Str(Raw,"displayName"));
         internal static long Clock=>DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         internal static string Num(double n)=>n.ToString("#,0.####",CultureInfo.InvariantCulture);
+        internal static string Storage(double gb,out string unit){
+            if(gb>=1024){unit="TB";return Num(Math.Round(gb/1024.0,1));}
+            unit="GB";return Num(gb);
+        }
         internal static string Local(double ms,string format="HH:mm")=>ms<=0||ms>253402300799999d?"—":
             DateTimeOffset.FromUnixTimeMilliseconds((long)ms).ToLocalTime().ToString(format,CultureInfo.InvariantCulture);
         internal Snapshot(D d,long now,bool error=false,long webInterval=Interval) {
@@ -63,12 +67,16 @@ namespace Laniakea {
                 double left=Math.Max(0,cap-used);
                 r.Ratio=100*left/cap;
                 if(unit=="%"){r.Text=Num(Math.Round(r.Ratio,2))+"%";return r;}
-                r.Text=Num(left);r.Unit=unit;
+                if(key=="storage"&&unit=="GB")r.Text=Storage(left,out r.Unit);
+                else{r.Text=Num(left);r.Unit=unit;}
                 r.Hint+="\n已用 "+Num(used)+" / "+Num(cap)+" "+unit;
             } else {
-                r.Text=Num(J.Num(info,"remaining"));
-                if(unit=="¥"||unit=="≈¥"||unit=="≈$")r.Text=unit+r.Text;
-                else r.Unit=unit;
+                if(key=="storage"&&unit=="GB")r.Text=Storage(J.Num(info,"remaining"),out r.Unit);
+                else{
+                    r.Text=Num(J.Num(info,"remaining"));
+                    if(unit=="¥"||unit=="≈¥"||unit=="≈$")r.Text=unit+r.Text;
+                    else r.Unit=unit;
+                }
             }
             return r;
         }

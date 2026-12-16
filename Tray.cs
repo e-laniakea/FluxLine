@@ -47,16 +47,17 @@ namespace Laniakea {
             this.services=services??new TrayServices();
             this.activate=activate;store=new UsageStore(path,true);settings=new Preferences(path);
             window.Refresh=RefreshGoogle;window.ChatRefresh=RefreshChat;window.QueryWeb=OnDemand;
-            window.QueryGrants=RefreshGrants;window.Exit=Quit;window.ShowSettings=Setup;
+            window.QueryGrants=RefreshGrants;window.Exit=Quit;window.ShowSettings=()=>{if(CanChangeSettings())Setup();};
             window.Accounts=OpenIndependent;
             window.MusicLogin=()=>{_=SignInAsync(true);};
             window.UseBrowser=UseBrowserAccount;
             window.UsingDedicated=()=>Independent;
-            window.ApplySettings=Apply;window.ResetSettings=Reset;
+            window.ApplySettings=Apply;window.SaveChoice=SaveChoice;window.ResetSettings=Reset;
             window.RefreshAfterSetup=()=>Update(true);
             window.Connect=Register;window.Probe=ConnectionHint;
             window.Closing+=(s,e)=>{if(!quitting){e.Cancel=true;window.Hide();}};
             InstallCloud(path);InstallShare();
+            menu.OpenItem.Click+=(s,e)=>OpenDashboard();
             menu.RefreshItem.Click+=(s,e)=>{if(!Busy&&!SigningIn)RefreshAll();};
             menu.PairItem.Click+=(s,e)=>OpenPairing();
             menu.SettingsItem.Click+=(s,e)=>{if(CanChangeSettings()){Setup();Open();}};
@@ -150,6 +151,17 @@ namespace Laniakea {
             window.SetupMessage("请先完成独立登录，再更改设置。",true);
             return false;
         }
+        async void SaveChoice(Sources selected,int minutes){
+            if(!CanChangeSettings())return;
+            var removed=Enabled&~selected;
+            window.SetupWorking(true);
+            try{
+                await SaveSources(selected,settings.Paused&&selected.Any(Sources.Chrome),settings.Repository,minutes,keepSetup:true);
+                window.SetupWorking(false);
+                window.SettingsSaved(Enabled,settings.IntervalMinutes,removed);
+            }catch(Exception){window.SetupMessage("无法保存偏好，请检查本地目录的写入权限。",true);}
+            finally{window.SetupWorking(false);Update();}
+        }
         async void Apply(Sources selected,string repo){
             if(!CanChangeSettings())return;
             if(ReleaseChannel.Clean(repo)!=repo.Trim()){window.SetupMessage("仓库格式应为 账号/仓库名，或留空。",true);return;}
@@ -228,7 +240,7 @@ namespace Laniakea {
             window.ChatBusy=chatCancel!=null;
             window.GrantBusy=BillingBusy;
             window.GrantHint=grantNotice!=""?grantNotice:settings.Paused?"自动刷新已暂停":
-                !GrantReady?"浏览器打开后自动更新":"";
+                !GrantReady?"浏览器打开后自动刷新":"";
             window.GrantDue=grantDue;
             window.ChatDue=chatDue==long.MaxValue?0:chatDue;
             window.ChatNotice=chatNotice;

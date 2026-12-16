@@ -73,7 +73,7 @@ namespace Laniakea {
                         Click("只看 Codex");
                         var timer=Stopwatch.StartNew();tray.Tick();
                         await Dispatcher.Yield(DispatcherPriority.Render);
-                        Assert(Has("70%")&&panel.ChatBusy&&!Has("启用 2 个"),"Primary results must be visible before secondary data");
+                        Assert(Has("70%")&&panel.ChatBusy&&!Has("2 个启用"),"Primary results must be visible before secondary data");
                         Console.WriteLine("Primary quota to WPF layout (mock client, ms): "+timer.ElapsedMilliseconds);
                         Assert(!Has("API 赠金")&&fake.Starts==1&&fake.Requests.Count==0&&fake.Chats==1&&fake.Clis==0,"Unexpected query in Codex-only mode");
                         var rebuilt=panel.RebuiltSections;
@@ -81,7 +81,7 @@ namespace Laniakea {
                         await Task.Delay(200);tray.Tick();
                         Assert(panel.RebuiltSections==rebuilt,"Hidden window rebuilt");
                         show.Set();tray.Tick();
-                        Assert(Has("启用 2 个")&&!panel.ChatBusy,"Supplementary counts not visible after reopening");
+                        Assert(Has("2 个启用 · 3 个暂停")&&!panel.ChatBusy,"Supplementary counts not visible after reopening");
                         Assert(J.Int(await Plugin("getSettings"),"sources")==1,"Existing sources were not detected");
                         Assert(J.Str(await Plugin("saveSettings",10),"error")=="","Plugin save");
                         tray.Tick();
@@ -110,7 +110,7 @@ namespace Laniakea {
                         Assert(fake.Requests.Skip(first).SequenceEqual(batch),"Plugin resume must refresh once");
                         first=fake.Requests.Count;
                         fake.Connected=false;tray.Tick();panel.Refresh();tray.Tick();
-                        Assert(!panel.Configuring&&!panel.Running&&Has("浏览器打开后自动更新")&&!Has("连接")&&!Has("Chrome")&&fake.Requests.Count==first,
+                        Assert(!panel.Configuring&&!panel.Running&&Has("浏览器打开后自动刷新")&&!Has("连接")&&!Has("Chrome")&&fake.Requests.Count==first,
                             "Explicit offline refresh must wait quietly, without a spinner");
                         fake.Connected=true;fake.SilentTabs=false;fake.WindowSignal++;tray.Tick();panel.Refresh();
                         Assert(fake.Requests.Count==first&&Has("请更新额度助手")&&J.Str(await Plugin("refresh"),"error")!="","Old addon must not receive queries");
@@ -163,7 +163,7 @@ namespace Laniakea {
                         Assert(tray.Independent&&new Preferences(root).IntervalMinutes==savedInterval&&Has("461")&&
                             !J.Bool(await Plugin("getSettings"),"signingIn"),"Google close did not resume independent mode");
                         panel.ShowSettings();
-                        Assert(Has("后台刷新")&&Has("登录与换号")&&Has("高级设置")&&!Has("登录 Flow Music")&&
+                        Assert(Has("数据来源")&&Has("自动刷新")&&Has("登录与换号")&&Has("高级设置")&&!Has("登录 Flow Music")&&
                             !Has("清空本地数据")&&!Has("局域网共享"),"Secondary actions should stay under advanced settings");
                         int beforeSharing=fake.Requests.Count;
                         Click("手机配对");
@@ -211,6 +211,16 @@ namespace Laniakea {
                         tray.OpenIndependent();tray.Tick();
                         Assert(!tray.Independent&&!J.Bool(await Plugin("getSettings"),"signingIn"),"Failed launch changed mode or blocked sign in");
                         Console.WriteLine("OK  direct Google login, no intermediate dialog, duplicate clicks, resume, optional music, fallback and start failure");
+                        await Plugin("saveSettings",3);tray.Tick();
+                        panel.ShowSettings();
+                        int beforeInterval=new Preferences(root).IntervalMinutes;
+                        Click("Codex 来源");
+                        for(int i=0;i<20&&new Preferences(root).Enabled.Any(Sources.Codex);i++)await Task.Delay(25);
+                        Assert(!new Preferences(root).Enabled.Any(Sources.Codex)&&panel.Configuring,"Toggling source off must persist and stay on settings");
+                        await Task.Delay(100);
+                        Click("延长刷新间隔");
+                        await Task.Delay(850);
+                        Assert(new Preferences(root).IntervalMinutes>beforeInterval,"Interval stepper did not save after debounce");
                         await Plugin("saveSettings",0);tray.Tick();
                         Assert(fake.Connected&&J.Int(await Plugin("getSettings"),"sources",-1)==0,"Can re-enable from popup with all sources off");
                         panel.ShowSettings();
@@ -221,8 +231,9 @@ namespace Laniakea {
                         for(int i=0;i<30&&!Has("欢迎使用");i++)await Task.Delay(60);
                         Assert(Has("欢迎使用")&&!new Preferences(root).Configured&&fake.Registrations==0&&!fake.Connected,"Incomplete reset");
                         Assert(!File.ReadAllText(Path.Combine(root,"tray_usage.json")).Contains("credits"),"Cleared data came back");
+                        int beforePostponeChats=fake.Chats;
                         Click("稍后配置");n=fake.Requests.Count;tray.Tick();
-                        Assert(Has("所有查询都已关闭")&&fake.Chats==1&&fake.Clis==0&&fake.Requests.Count==n,"Postpone must disable all sources");
+                        Assert(Has("所有查询都已关闭")&&fake.Chats==beforePostponeChats&&fake.Clis==0&&fake.Requests.Count==n,"Postpone must disable all sources");
                         Console.WriteLine("OK  one-click deployment, 12 automatic Google pages and grants, custom intervals, silent wait, legacy guard, no-window retry, pause, grants isolation, wizard, Codex only, progressive reads, hidden UI, billing, cancel, reconnect, reset and postpone");
                         await Tray.TestBackground(parent);
                         code=0;

@@ -42,7 +42,7 @@ namespace Laniakea {
             if(ChatBusy)return at>0?"主额度已更新 · 补充统计中":"正在刷新…";
             string prefix=ChatUsage.Explain(StateCode(d));
             if(at<=0)return prefix;
-            if(!IsStale(d))return "更新于 "+Snapshot.Local(at,"HH:mm");
+            if(!IsStale(d))return "更新于 "+Snapshot.Local(at,"MM/dd HH:mm");
             return (StateCode(d)=="ok"?"":prefix+" · ")+"上次 "+Snapshot.Local(at,"MM/dd HH:mm");
         }
         static string Money(D d){
@@ -66,42 +66,44 @@ namespace Laniakea {
             }
             return rail;
         }
-        static string WindowLabel(D row){
-            int minutes=J.Int(row,"minutes");
-            string span=minutes==10080?"周":minutes==1440?"日":ChatUsage.Period(minutes);
-            return ChatUsage.Resource(J.Str(row,"id"))+" "+span+"额度";
+        long NextChatDue(D d)=>ChatDue>0?ChatDue:J.Num(d,"at")>0?ChatUsage.Next(d,data.Now):0;
+        Reading WindowReading(D w,bool stale,string fallback){
+            if(w==null)return new Reading{Valid=false,Ratio=-1,Text=fallback,Hint="查看所有额度周期和重置时间"};
+            if(ChatUsage.Expired(w,data.Now))return new Reading{Valid=false,Ratio=-1,Text="已到期",Hint=LimitName(w)+"\n已过重置时间"};
+            double used=J.Num(w,"used");
+            double left=Math.Max(0,100-used);
+            double reset=J.Num(w,"resetAt");
+            return new Reading{Valid=true,Old=stale,Ratio=left,Text=Snapshot.Num(Math.Round(left,2))+"%",
+                Hint=LimitName(w)+"\n已用 "+Snapshot.Num(Math.Round(used,2))+"%"+(reset>0?"\n"+Snapshot.Local(reset,"MM/dd HH:mm")+" 重置":"")};
         }
-        void QuotaLine(string title,string icon,PanelTone tone,string used,string remaining,double ratio,
-            int to,string action,string hint,bool stale=false){
+        void LimitsHead(D d,D shortWin,D weekWin){
+            bool stale=IsStale(d);
+            string fallback=ChatBusy?"查询中":"—";
+            var shortR=WindowReading(shortWin,stale,fallback);
+            var weekR=WindowReading(weekWin,stale,fallback);
             var line=Row(QuotaRowHeight,24,-1,105,105);
-            Put(line,Glyph(icon,tone,16));
-            Put(line,Txt(title,13,Ink,true),1);
-            Put(line,Txt(used,12.5,stale?Amber:Sub),2,true);
-            if(ratio>=0){
-                var reading=new Reading{Valid=true,Old=stale,Ratio=ratio,Text=remaining,Hint=hint};
-                Put(line,Gauge(reading,tone),3);
-            }else Put(line,Txt(remaining,12,Dim),3,true);
-            var b=Button(line,action,()=>Navigate(to));b.ToolTip=hint;body.Children.Add(b);
-        }
-        void LimitsHead(D d,D row){
-            bool expired=row!=null&&ChatUsage.Expired(row,data.Now);
-            bool valid=row!=null&&!expired,stale=valid&&IsStale(d);
-            double left=valid?100-J.Num(row,"used"):-1;
-            string remaining=valid?Snapshot.Num(Math.Round(left,2))+"%":expired?"已到期":ChatBusy?"查询中":"—";
-            string used=valid?Snapshot.Num(Math.Round(J.Num(row,"used"),2))+"%":"—";
-            string name=row!=null?WindowLabel(row):"Codex 额度";
-            string hint=(row!=null?LimitName(row)+"\n":"")+"查看所有额度周期和重置时间";
-            QuotaLine(name,"terminal",Mint,used,remaining,left,12,"查看额度详情",hint,stale);
-        }
-        void SiteLine(string name,string icon,PanelTone tone,string rule,string label,int to){
-            var row=Row(QuotaRowHeight,24,-1,105,105);
-            Put(row,Glyph(icon,tone,16));Put(row,Txt(name,13,Ink,true),1);
-            Put(row,Txt(rule,12,Sub),2,true);
-            var jump=Put(row,Row(QuotaRowHeight,0,17),3,true);
-            Put(jump,Txt(label,12,Sub));Put(jump,Glyph("next",Dim,13),1,true);
-            var b=Button(row,"查看"+name,()=>Navigate(to));
-            b.ToolTip="查看"+name+"的使用规则及官网入口，当前未返回个人余量";
+            Put(line,Glyph("terminal",Mint,16));
+            Put(line,Txt("Codex 额度",13,Ink,true),1);
+            Put(line,Gauge(shortR,Sky),2);
+            Put(line,Gauge(weekR,Mint),3);
+            var b=Button(line,"查看额度详情",()=>Navigate(12));
+            b.ToolTip="查看所有额度周期和重置时间";
             body.Children.Add(b);
+        }
+        void ResetRow(string label,D w,bool stale){
+            var row=Row(QuotaRowHeight,24,-1,0);
+            Put(row,Glyph("clock",Sub,15));
+            Put(row,Txt(label,13,Ink,true),1);
+            string text="—";PanelTone tone=Dim;
+            if(w!=null){
+                if(ChatUsage.Expired(w,data.Now)){text="已到期";tone=Amber;}
+                else{
+                    double reset=J.Num(w,"resetAt");
+                    if(reset>0){text=Snapshot.Local(reset,"MM/dd HH:mm")+" 重置";tone=stale?Amber:Sub;}
+                }
+            }
+            Put(row,Txt(text,12,tone),2,true);
+            body.Children.Add(row);
         }
         Border ValueCard(string name,string icon,PanelTone tone,string value,string unit,int to,string hint,
             bool time=false,bool allowStale=true){
@@ -119,19 +121,10 @@ namespace Laniakea {
             box.ToolTip=hint;box.Padding=M(12,5,12,4);box.CornerRadius=new CornerRadius(5);
             return box;
         }
-        void BalanceTiles(D d,D row){
+        void BalanceTiles(D d){
             BalanceSection();
             BalanceRow(ValueCard("额外点数","coins",Amber,Money(d),J.Bool(d,"unlimited")?"":"点",5,"查看额外点数与重置券"),
                 ValueCard("可用重置券","refresh",Lilac,d.ContainsKey("resets")?Snapshot.Num(J.Num(d,"resets")):"—","张",5,"查看可用重置券，查询不会消耗重置券"));
-            double reset=J.Num(row,"resetAt");
-            string name=J.Int(row,"minutes")==10080?"周额度重置":"额度重置";
-            string date=reset<=0?"—":reset<=data.Now?"已到期":Snapshot.Local(reset,"MM/dd");
-            string clock=reset>data.Now?Snapshot.Local(reset,"HH:mm"):"";
-            long due=ChatDue>0?ChatDue:J.Num(d,"at")>0?ChatUsage.Next(d,data.Now):0;
-            string nextTime=ChatBusy?"刷新中":ChatNotice!=""&&ChatDue==0?"等待重试":due<=0?"—":due<=data.Now?"即将刷新":Snapshot.Local(due);
-            string nextDay=due>data.Now&&!ChatBusy&&Snapshot.Local(due,"yyyyMMdd")!=Snapshot.Local(data.Now,"yyyyMMdd")?Snapshot.Local(due,"MM/dd"):"";
-            BalanceRow(ValueCard(name,"clock",Sky,date,clock,12,"查看全部额度和重置时间",true),
-                ValueCard("下次刷新","refresh",Mint,nextTime,nextDay,0,ChatHint,true,false),true);
         }
         void ChatRow(string name,string icon,PanelTone tone,string detail,Action action,bool external=false,double height=32){
             var line=Row(height,24,-1,0,19);
@@ -150,9 +143,14 @@ namespace Laniakea {
             string when=Snapshot.Local(at,"MM/dd HH:mm");
             string hint=valid?(stale?"上次读数 "+when+"\n":"")+"已启用 "+enabled+" 个，已暂停 "+paused+" 个":"未取得完整任务列表";
             if(!detail){
-                string used=valid?"启用 "+enabled+" 个":"—";
-                QuotaLine("计划任务","calendar",Sky,stale?"上次 "+when:used,valid?"未返回":ChatBusy?"查询中":"—",
-                    -1,9,"查看计划任务",hint,stale);
+                var row=Row(QuotaRowHeight,24,-1,0,19);
+                Put(row,Glyph("calendar",Sky,16));
+                Put(row,Txt("计划任务",13,Ink,true),1);
+                string text=valid?(stale?"上次 "+when:enabled+" 个启用 · "+paused+" 个暂停"):(ChatBusy?"查询中":"—");
+                Put(row,Txt(text,12,valid?(stale?Amber:Sub):Dim),2,true);
+                Put(row,Glyph("next",Dim,13),3,true);
+                var b=Button(row,"查看计划任务",()=>Navigate(9));b.ToolTip=hint;
+                body.Children.Add(b);
                 return;
             }
             var tone=!valid?Dim:stale?Amber:Sky;
@@ -174,39 +172,46 @@ namespace Laniakea {
             if(!EnabledSources.Any(Sources.Codex)){
                 Section(GrantKey(),()=>GrantDetails(d));return;
             }
-            if(EnabledSources.Any(Sources.Google))Section(Updated(d)+ChatBusy+StateCode(d),()=>{
-                var info=Row(26,19,-1);
+            long due=NextChatDue(d);
+            if(EnabledSources.Any(Sources.Google))Section(Updated(d)+ChatBusy+StateCode(d)+due+data.Now/60000,()=>{
+                var info=Row(26,19,-1,0);
                 Put(info,Glyph(ChatBusy?"refresh":"clock",Dim,13));
-                Put(info,Txt(Updated(d),11.5,IsStale(d)&&!ChatBusy?Amber:Sub),1);body.Children.Add(info);
+                string badge=J.Num(d,"at")>0?ChatUsage.Badge(d)+" · ":"";
+                Put(info,Txt(badge+Updated(d),11.5,IsStale(d)&&!ChatBusy?Amber:Sub),1);
+                if(!ChatBusy&&due>data.Now)Put(info,Txt("下次 "+Snapshot.Local(due,"MM/dd HH:mm"),11.5,Dim),2,true);
+                body.Children.Add(info);
             });
             var windows=ChatUsage.Windows(d);
-            // Codex may return a short window first and the weekly bucket second.
-            var row=windows.OrderBy(w=>ChatUsage.Expired(w,data.Now))
-                .ThenByDescending(w=>J.Str(w,"id")=="codex")
-                .ThenByDescending(w=>J.Int(w,"minutes")==10080).FirstOrDefault();
-            string quota=J.Json(row)+StateCode(d)+IsStale(d)+ChatBusy+(row!=null&&ChatUsage.Expired(row,data.Now));
-            Section(quota,()=>{Heading("Codex 实测","已用","剩余");LimitsHead(d,row);});
+            var shortWin=windows.Where(w=>J.Int(w,"minutes")<10080).OrderBy(w=>ChatUsage.Expired(w,data.Now))
+                .ThenByDescending(w=>J.Str(w,"id")=="codex").ThenBy(w=>J.Int(w,"minutes")<=0?int.MaxValue:J.Int(w,"minutes")).FirstOrDefault();
+            var weekWin=windows.Where(w=>J.Int(w,"minutes")==10080).OrderBy(w=>ChatUsage.Expired(w,data.Now))
+                .ThenByDescending(w=>J.Str(w,"id")=="codex").FirstOrDefault();
+            string shortCol=shortWin==null||J.Int(shortWin,"minutes")==300?"5 小时剩余":ChatUsage.Period(J.Int(shortWin,"minutes"))+"剩余";
+            string shortName=shortWin==null||J.Int(shortWin,"minutes")==300?"5 小时额度":ChatUsage.Period(J.Int(shortWin,"minutes"))+"额度";
+            string quota=J.Json(shortWin)+J.Json(weekWin)+StateCode(d)+IsStale(d)+ChatBusy+data.Now/60000;
+            Section(quota,()=>{Heading("Codex",shortCol,"每周剩余");LimitsHead(d,shortWin,weekWin);});
             Section(J.Json(J.Obj(d,"tasks"))+ChatBusy+IsStale(d)+J.Num(d,"at"),()=>Scheduled(d));
-            Section("rules",()=>{
+            Section("reset:"+quota,()=>{
                 BetweenGroups();
-                Heading("功能说明","参考规则","个人余量");
-                SiteLine("深度研究","lens",Lilac,"以官网为准","未返回",4);
-                SiteLine("文件库","cloud",Sky,"以官网为准","未返回",6);
+                Heading("重置时间","","");
+                ResetRow(shortName,shortWin,IsStale(d));
+                ResetRow("每周额度",weekWin,IsStale(d));
             });
-            Section(quota+Money(d)+"/"+J.Str(d,"plan")+"/"+J.Int(d,"resets",-1)+"/"+ChatDue+ChatHint+data.Now/60000,
-                ()=>BalanceTiles(d,row));
+            Section(Money(d)+"/"+J.Str(d,"plan")+"/"+J.Int(d,"resets",-1)+"/"+ChatBusy+"/"+IsStale(d),
+                ()=>BalanceTiles(d));
             if(EnabledSources.Any(Sources.Grants))Section(GrantKey(),()=>body.Children.Add(GrantRow(d)));
-            Section(Updated(d)+ChatBusy+StateCode(d),()=>ChatStatus(d));
+            Section(Updated(d)+ChatBusy+StateCode(d)+due+data.Now/60000,()=>ChatStatus(d,due));
             Section("more",()=>Link("更多资源","other","使用统计、模型与工具",8));
         }
-        void ChatStatus(D d){
+        void ChatStatus(D d,long due){
             body.Children.Add(Rule(4,3));
             if(!EnabledSources.Any(Sources.Google)){
                 var stamp=Row(31,24,-1,0);
                 bool stale=IsStale(d)&&!ChatBusy;
                 Put(stamp,Glyph(ChatBusy?"refresh":stale?"clock":"tick",stale?Amber:Mint));
                 Put(stamp,Txt("最近更新",13,Ink,true),1);
-                string updated=stale||ChatBusy?Updated(d):Snapshot.Local(J.Num(d,"at"));
+                string updated=(stale||ChatBusy?Updated(d):Snapshot.Local(J.Num(d,"at"),"MM/dd HH:mm"))+
+                    (!ChatBusy&&due>data.Now?" · 下次 "+Snapshot.Local(due,"MM/dd HH:mm"):"");
                 Put(stamp,Txt(updated,12,stale?Amber:Sub),2,true);
                 body.Children.Add(stamp);
             }
@@ -239,10 +244,12 @@ namespace Laniakea {
                 Statistics(d);
                 body.Children.Add(Rule(12,4));
                 var section=Row(38,-1);
-                Put(section,Txt("模型与工具",12.3,Sub,true));body.Children.Add(section);
-                ChatRow("Pro 模型","layers",Mint,"模型可用性与消息限制",()=>Navigate(13),false,51);
-                ChatRow("语音","wave",Sky,"语音使用规则",()=>Navigate(10),false,51);
-                ChatRow("图片生成","image",Lilac,"图片使用规则",()=>Navigate(14),false,51);
+                Put(section,Txt("功能与规则",12.3,Sub,true));body.Children.Add(section);
+                ChatRow("Pro 模型","layers",Mint,"模型可用性与消息限制",()=>Navigate(13),false,44);
+                ChatRow("语音","wave",Sky,"语音使用规则",()=>Navigate(10),false,44);
+                ChatRow("图片生成","image",Lilac,"图片使用规则",()=>Navigate(14),false,44);
+                ChatRow("深度研究","lens",Lilac,"使用规则与官网入口",()=>Navigate(4),false,44);
+                ChatRow("文件库","cloud",Sky,"容量规则与官网入口",()=>Navigate(6),false,44);
                 return;
             }
             bool stale=IsStale(d);
@@ -273,19 +280,19 @@ namespace Laniakea {
                     var reset=J.Num(row,"resetAt");
                     ChatText(expired?"已过重置时间，等待更新":"已用 "+Snapshot.Num(J.Num(row,"used"))+"%"+(reset>0?"   ·   "+Snapshot.Local(reset,"MM/dd HH:mm")+" 重置":""),Dim);
                 }
-                ChatText("按 Codex 返回的额度周期分别显示。ChatGPT 是否与它共享用量，请以账户的用量页为准。");
+                ChatText("ChatGPT 是否共享这些额度，以官方用量页为准。");
                 ChatRow("Token 用量","layers",Sky,"近 14 天",()=>Navigate(11),false,36);
                 Jump("ChatGPT 用量",UsageUrl);Jump("Codex 用量",CodexUrl);
             }else if(page==5){
                 ChatText("额外点数    "+(Money(d)=="—"?"未提供":Money(d)+(J.Bool(d,"unlimited")?"":" 点")),Ink);
-                ChatText("套餐额度用完后，继续使用 Codex 或 ChatGPT Work 可自动抵扣额外点数。0 点不影响套餐内的剩余额度。API 赠金单独计算。");
+                ChatText("套餐额度用完后自动抵扣额外点数，0 点不影响套餐内剩余额度。");
                 body.Children.Add(Rule(8,4));
                 ChatText("可用重置券    "+(d.ContainsKey("resets")?Snapshot.Num(J.Num(d,"resets"))+" 张":"未提供"),Ink);
-                ChatText("重置券可用于符合条件的额度周期。看板只读数量，不会消耗点数或重置券。");
+                ChatText("重置券可用于符合条件的额度周期，看板只读不消耗。");
                 Jump("查看官方用量与账单",CodexUrl);
             }else if(page==11){
                 ActivityChart(d);
-                ChatText("柱形图按官方日期显示每日 Token 数，悬停可看具体数值。累计 Token 与额度消耗比例受所选模型和任务影响，不能直接换算。");
+                ChatText("悬停柱形可查看当日 Token 数。");
                 Jump("查看 Codex 用量",CodexUrl);
             }else if(page==4){
                 ChatText("参考说明 · 当前接口未返回个人剩余次数。请在深度研究页面核对可用次数和重置时间。");
@@ -295,7 +302,7 @@ namespace Laniakea {
                 Jump("打开文件库",LibraryUrl);Jump("官方上传限制","https://help.openai.com/en/articles/8555545-uploading-files-audio-and-videos-to-chatgpt");
             }else if(page==9){
                 Scheduled(d,true);
-                ChatText("看板只显示完整任务列表中的启用和暂停数量。未返回个人上限，不能用套餐名称推算剩余名额。");
+                ChatText("仅统计任务数量，官方未提供名额上限。");
                 Jump("管理计划任务",PlanUrl);
             }else if(page==13){
                 ChatText("Pro 模型可能另有消息限制。模型可用状态和重置时间以 ChatGPT 账户显示为准。");

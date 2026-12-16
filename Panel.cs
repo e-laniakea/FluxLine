@@ -44,7 +44,7 @@ namespace Laniakea {
         readonly ScrollViewer scroll=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Hidden,
             HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,CanContentScroll=false};
         readonly Grid header=new Grid{Height=82};
-        readonly Grid footer=new Grid{Height=81};
+        readonly Grid footer=new Grid{Height=28};
         bool onlyAvailable;
         const int PanelWidth=388;
         readonly Dictionary<string,Geometry> icons=new Dictionary<string,Geometry>();
@@ -125,7 +125,7 @@ namespace Laniakea {
                 case "cloud":d="M7 19H18A4.6 4.6 0 0 0 18 10A7 7 0 0 0 4.5 10A4.8 4.8 0 0 0 7 19Z";break;
                 case "api":d="M8 6L2 12 8 18 M16 6L22 12 16 18 M14 3L10 21";break;
                 case "other":d="M3 4H10V11H3Z M14 4H21V11H14Z M3 15H10V22H3Z M14 15H21V22H14Z";break;
-                case "stop":d="M5 5H19V19H5Z";break;
+                case "stop":d="M8 7H16A1 1 0 0 1 17 8V16A1 1 0 0 1 16 17H8A1 1 0 0 1 7 16V8A1 1 0 0 1 8 7Z";break;
                 case "messages":d="M6 4H18Q21 4 21 7V15Q21 18 18 18H12L6 22V18Q3 18 3 15V7Q3 4 6 4Z M8 9H16 M8 13H13";break;
                 case "settings":d="M3 6H8 M13 6H21 M3 12H14 M19 12H21 M3 18H6 M11 18H21 M8 4H13V8H8Z M14 10H19V14H14Z M6 16H11V20H6Z";break;
                 case "add":d="M4 12H20 M12 4V20";break;
@@ -138,7 +138,7 @@ namespace Laniakea {
                 shape=Geometry.Parse(d);shape.Freeze();icons.Add(name,shape);
             }
             var c=new Canvas{Width=24,Height=24};
-            c.Children.Add(new Path{Data=shape,Stroke=B(color),StrokeThickness=name=="gemini"?1:1.9,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,Fill=name=="gemini"?B(color):null});
+            c.Children.Add(new Path{Data=shape,Stroke=B(color),StrokeThickness=name=="gemini"||name=="stop"?1:1.9,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,Fill=name=="gemini"||name=="stop"?B(color):null});
             return new Viewbox{Width=size,Height=size,Child=c,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center};
         }
         Border Button(UIElement content,string description,Action run,PanelTone? bg=null){
@@ -216,12 +216,12 @@ namespace Laniakea {
             Navigate(to);
         }
         internal void Navigate(int to){
-            returnTo=chat&&((page==8&&(to==10||to==11||to==13||to==14))||
+            returnTo=chat&&((page==8&&(to==4||to==6||to==10||to==11||to==13||to==14))||
                 (page==12&&to==11))?page:0;
             page=to;footerNote="";onlyAvailable=false;Draw(true);
         }
         // Both quota tabs keep the same baseline. Short utility pages fit their contents.
-        internal double DesiredHeight=>Configuring&&setupHeight>0?setupHeight:660;
+        internal double DesiredHeight=>Configuring&&setupHeight>0?setupHeight:608;
         double setupHeight;
         void FitSetup(){
             setupHeight=0;
@@ -250,22 +250,20 @@ namespace Laniakea {
         }
         void Header() {
             header.Children.Clear();
+            bool showTabs=EnabledSources!=Sources.None&&page==0;
+            header.Height=showTabs?82:46;
             var titleBand=Put(header,new Grid{Height=38,VerticalAlignment=VerticalAlignment.Top});
             Put(titleBand,new Border{Background=B(TitleBand),CornerRadius=new CornerRadius(8,8,0,0),Margin=M(-16,0,-16,0)});
-            var row=Put(titleBand,Row(36,page==0?0:32,-1,33,30));
+            var row=Put(titleBand,Row(36,page==0?0:32,-1,33,33,30));
             if(page!=0){
                 Put(row,ActionIcon("back","返回",Back));
                 string name=page==1?"Gemini API 限额":page==2?"其他额度":ChatTitle(page);
                 Put(row,Txt(name,14,Ink,true),1);
             }else{
-                string plan=chat&&data!=null?ChatUsage.Badge(ChatData):"Codex";
-                string account=chat?(plan=="Codex"?"ChatGPT":"ChatGPT "+plan):data?.DisplayName??"";
-                if(chat&&!EnabledSources.Any(Sources.Codex))account="OpenAI Platform";
-                string caption=account.Length>0?"Laniakea — "+account:"Laniakea";
-                var title=Put(row,Txt(caption,13,CaptionInk),1);
-                if(account.Length>0)title.ToolTip=caption;
+                Put(row,Txt("Laniakea",13,CaptionInk,true),1);
             }
-            Put(row,ActionIcon("close","收起到托盘",Hide),3);
+            Put(row,ActionIcon("settings","设置",()=>ShowSettings?.Invoke()),3);
+            Put(row,ActionIcon("close","收起到托盘",Hide),4);
             var line=Put(titleBand,Rule());line.Margin=M(-16,0,-16,0);line.VerticalAlignment=VerticalAlignment.Bottom;
             if(EnabledSources==Sources.None)return;
             if(chat&&(page==7||!EnabledSources.Any(Sources.Codex))){
@@ -287,6 +285,7 @@ namespace Laniakea {
                     if(!Running&&(page==1||page==2))QueryWeb?.Invoke(page==1?"project":"more");else Refresh?.Invoke();
                 },Running||WebPaused?Amber:Sub),2);
             }
+            if(!showTabs)return;
             bool both=EnabledSources.Any(Sources.GoogleTab)&&EnabledSources.Any(Sources.ChatTab);
             var tabs=Put(header,both?Row(32,-1,6,-1):Row(32,-1));
             tabs.VerticalAlignment=VerticalAlignment.Top;tabs.Margin=M(0,46);
@@ -322,7 +321,7 @@ namespace Laniakea {
             Put(line,left);Put(line,right,2);body.Children.Add(line);
         }
         void BetweenGroups(){body.Children.Add(Rule(4,3));}
-        void Heading(string title,string second="5 小时",string third="每周"){
+        void Heading(string title,string second="5 小时剩余",string third="每周剩余"){
             var row=Row(27,-1,105,105);
             Put(row,Txt(title,12,Sub,true));Put(row,Txt(second,11.5,Dim),1,true);Put(row,Txt(third,11.5,Dim),2,true);
             body.Children.Add(row);
@@ -343,8 +342,8 @@ namespace Laniakea {
             var label=Row(20,23,-1);
             Put(label,Glyph(glyph,color,16));Put(label,Txt(title,12,Sub),1);stack.Children.Add(label);
             var value=Row(30,0,-1);
-            Put(value,Txt(r.Valid?(r.Old?"~":"")+r.Text:AutomaticStatus(r),
-                r.Valid?(r.Text.Length>10?13:19):12,r.Old?Amber:r.Valid?Ink:Dim,true));
+            Put(value,Txt(r.Valid?(r.Old?"~":"")+r.Text:"—",
+                r.Valid?(r.Text.Length>10?13:19):19,r.Old?Amber:r.Valid?Ink:Dim,true));
             if(r.Valid&&r.Unit.Length>0)Put(value,Txt(r.Unit,11.5,Sub),1).Margin=M(5,4);
             stack.Children.Add(value);
             return new Border{Background=B(Tile),Child=stack,CornerRadius=new CornerRadius(5),
@@ -372,20 +371,21 @@ namespace Laniakea {
         }
         void GoogleStatus(){
             bool google=EnabledSources.Any(Sources.Google);
-            Section(ActiveGroup+progress+notice+WebDetails+CliNotice+WebPaused+Running+WebSuccessful+data.Last+"|"+next,()=>{
+            Section(ActiveGroup+progress+notice+WebDetails+CliNotice+WebPaused+Running+WebSuccessful+data.DisplayName+data.Last+"|"+next,()=>{
                 if(google){
                     string hint=progress!=""?progress:notice!=""?notice:WebPaused?"自动刷新已暂停":
                         Running?"正在刷新…":data.Last>0?"更新于 "+Snapshot.Local(data.Last,"MM/dd HH:mm"):"等待刷新";
                     bool regular=!Running&&!WebPaused&&progress==""&&data.Last>0&&next>0&&(notice==""||WebSuccessful);
                     if(regular)hint="更新于 "+Snapshot.Local(data.Last,"MM/dd HH:mm");
+                    string shown=(data.DisplayName!=""?data.DisplayName+" · ":"")+hint;
                     var row=Row(26,19,-1,0);
                     Put(row,Glyph(Running?"refresh":WebPaused?"stop":"clock",WebPaused?Amber:Dim,13));
-                    Put(row,Txt(hint,11.5,WebPaused?Amber:Sub),1);
+                    Put(row,Txt(shown,11.5,WebPaused?Amber:Sub),1);
                     bool resume=WebPaused&&!Running;
                     if(resume)Put(row,Txt("恢复",11.5,Sky,true),2,true);
                     if(regular)Put(row,Txt("下次 "+Snapshot.Local(next,"MM/dd HH:mm"),11.5,Dim),2,true);
                     var bar=resume?Button(row,"恢复自动刷新",()=>Refresh?.Invoke()):new Border{Child=row};
-                    bar.ToolTip=(regular&&notice!=""?notice:hint)+(WebDetails!=""?"\n"+WebDetails:"")+(WebPaused?"\n已暂停，点击刷新恢复":"");
+                    bar.ToolTip=(regular&&notice!=""?notice:shown)+(WebDetails!=""?"\n"+WebDetails:"")+(WebPaused?"\n已暂停，点击刷新恢复":"");
                     body.Children.Add(bar);
                 }
                 if(CliNotice!="")ChatText(CliNotice,Amber,2);
@@ -399,14 +399,14 @@ namespace Laniakea {
             var storage=data.Web("storage");
             var s=Row(30,24,-1,0);
             Put(s,Glyph("cloud",Sky));Put(s,Txt("Google One",13,Ink,true),1);
-            Put(s,Txt(storage.Valid?(storage.Old?"上次剩余 ":"剩余 ")+storage.Label:AutomaticStatus(storage),12,storage.Old?Amber:Sub),2,true);
+            Put(s,Txt(storage.Valid?(storage.Old?"上次剩余 ":"剩余 ")+storage.Label:"—",12,storage.Old?Amber:storage.Valid?Sub:Dim),2,true);
             s.ToolTip=storage.Valid?storage.Hint:AutomaticStatus(storage);body.Children.Add(s);
             body.Children.Add(Rule(0,3));
             var api=data.Project("limits");
             string brief=data.Rows.Length>0?(J.Str(api,"state")=="ok"&&!data.WebOld(J.Num(api,"at"))?"":"上次 ")+data.Rows.Length+" 项模型与工具":Snapshot.State(J.Str(api,"state"));
-            Link("Gemini API","api",brief=="待查询"?"等待自动更新":brief,1);
+            Link("Gemini API","api",brief=="待查询"?"等待自动刷新":brief,1);
             var list=Others.Select(x=>data.Web(x[0])).ToList();int reported=list.Count(r=>r.Valid);
-            Link("其他额度","other",reported>0?reported+" 项有读数":data.Last>0?"查看查询状态":"等待自动更新",2);
+            Link("其他额度","other",reported>0?reported+" 项有读数":data.Last>0?"查看查询状态":"等待自动刷新",2);
         }
         void Link(string label,string symbol,string detail,int dest){
             var row=Row(31,24,-1,0,20);
@@ -435,8 +435,10 @@ namespace Laniakea {
             var info=Row(42,-1,0);
             string total=usage.ContainsKey("total")?Snapshot.Num(J.Num(usage,"total"))+" 次请求":Snapshot.State(J.Str(usage,"state"));
             Put(info,Txt("近 28 天 · "+total,13,J.Str(usage,"state")=="ok"&&!data.WebOld(J.Num(usage,"at"))?Ink:Amber,true));
-            var filter=Txt(onlyAvailable?"显示全部":"仅看有额度",12,Sky);filter.Margin=M(9,5,9,5);
-            Put(info,Button(filter,filter.Text,()=>{onlyAvailable=!onlyAvailable;scroll.ScrollToTop();Draw();},Tile),1);
+            var filter=Txt(onlyAvailable?"显示全部":"仅看有额度",12,Sky);filter.Margin=M(8,3,8,3);
+            var filterBtn=Button(filter,filter.Text,()=>{onlyAvailable=!onlyAvailable;scroll.ScrollToTop();Draw();},Tile);
+            filterBtn.VerticalAlignment=VerticalAlignment.Center;
+            Put(info,filterBtn,1);
             body.Children.Add(info);
             var all=data.Rows;
             var shown=all.Where(row=>{
@@ -445,7 +447,7 @@ namespace Laniakea {
                 return caps.Length>0 && !caps.Any(s=>s.EndsWith("/ 0"));
             }).ToArray();
             bool old=J.Str(limits,"state")!="ok" || data.WebOld(J.Num(limits,"at"));
-            body.Children.Add(Txt((old&&shown.Length>0?"上次读数  ·  ":"")+"峰值 / 上限  ·  "+shown.Length+" 项  ·  滚动查看",11.5,old&&shown.Length>0?Amber:Sub));
+            body.Children.Add(Txt((old&&shown.Length>0?"上次读数  ·  ":"")+"峰值 / 上限  ·  "+shown.Length+" 项",11.5,old&&shown.Length>0?Amber:Sub));
             if(shown.Length==0){
                 var desc=Txt(all.Length==0?Snapshot.State(J.Str(limits,"state")):"没有可用额度",13,Sub);
                 desc.Margin=M(0,20);body.Children.Add(desc);return;

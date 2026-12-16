@@ -25,7 +25,7 @@ namespace Laniakea {
         bool CanReadPages=>!SigningIn&&(Independent||PluginReady);
         long windowSignal;
         bool waitingForWindow;
-        const string WaitForWindow="浏览器打开后自动更新";
+        const string WaitForWindow="浏览器打开后自动刷新";
         const string LoginRequired="登录已过期 · 请到设置里登录与换号";
         string PendingReason=>SigningIn?"请完成登录":Connected&&!browser.SilentTabs?"请更新额度助手":WaitForWindow;
     }

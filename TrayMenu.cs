@@ -6,6 +6,7 @@ using System.Windows.Forms;
 namespace Laniakea {
     internal sealed class TrayMenu : ContextMenuStrip {
 
+        internal ToolStripItem OpenItem {get;}
         internal ToolStripItem RefreshItem {get;}
         internal ToolStripItem PairItem {get;}
         internal ToolStripItem SettingsItem {get;}
@@ -16,6 +17,8 @@ namespace Laniakea {
             ShowCheckMargin=false;
             ShowItemToolTips=false;
             Font=SystemFonts.MenuFont;
+            OpenItem=Items.Add("打开看板");
+            OpenItem.Font=new Font(Font,FontStyle.Bold);
             RefreshItem=Items.Add("立即刷新");
             PairItem=Items.Add("手机配对");
             SettingsItem=Items.Add("设置");

@@ -33,7 +33,7 @@ const press=()=>ui.primary.click();
   assert.equal(ui.preset.value,'360');
   assert.equal(ui.custom.hidden,true);
   assert.equal(ui.primary.disabled,false);
-  assert.equal(ui.primary.textContent,'开启自动采集');
+  assert.equal(ui.primary.textContent,'开启自动刷新');
   assert.match(ui.hint.textContent,/Codex.*Google/);
   assert.equal(ui.account.hidden,false);
   assert.equal(ui.codex.textContent,'已检测');

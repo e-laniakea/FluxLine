@@ -6,8 +6,8 @@ using App=System.Windows.Application;
 [assembly:AssemblyTitle("Laniakea")]
 [assembly:AssemblyProduct("Laniakea")]
 [assembly:AssemblyDescription("额度看板")]
-[assembly:AssemblyVersion("3.6.10.0")]
-[assembly:AssemblyFileVersion("3.6.10.0")]
+[assembly:AssemblyVersion("3.6.11.0")]
+[assembly:AssemblyFileVersion("3.6.11.0")]
 
 namespace Laniakea {
     internal static class Program {
@@ -46,7 +46,7 @@ namespace Laniakea {
                 if(!first){
                     if(silent)return;
                     if(!newChannel)show.Set();
-                    else System.Windows.MessageBox.Show("另一版本的 Laniakea 仍在运行。请右键托盘星标，选择「退出 Laniakea 3.6」，再双击这个免安装文件。","Laniakea "+LocalRelease.Current.ToString(3));
+                    else System.Windows.MessageBox.Show("另一版本的 Laniakea 仍在运行。请右键托盘图标，选择「退出」，再双击这个免安装文件。","Laniakea "+LocalRelease.Current.ToString(3));
                     return;
                 }
                 var path=ChromeSetup.DataDir;

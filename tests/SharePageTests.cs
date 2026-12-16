@@ -85,6 +85,7 @@ namespace Laniakea {
             Check(!Render(Sources.Grants).Contains("$38.46"),"expired grants hidden");
             J.Obj(raw,"chatgpt")["status"]="login";
             Check(!Render(Sources.Codex).Contains("56,789"),"signed-out account hidden");
+            Check(SharePage.Render(new Snapshot(new D{["web"]=new D{["storage"]=Web(20480,"GB")},["webState"]=new D{["storage"]="ok"}},now),Sources.Google,false).Contains("20 TB"),"TB unit formatting");
             Console.WriteLine("OK  responsive share page, source isolation, private fields, fixed numeric data, stale values and expiry");
         }
     }

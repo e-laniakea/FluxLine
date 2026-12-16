@@ -85,21 +85,7 @@ namespace Laniakea {
             string exe=@"F:\Test Run\Laniakea-Portable.exe";
             popup.Login=new LoginStart(exe,()=>fakeValue,value=>fakeValue=value);
             popup.Navigate(0);
-            Func<CheckBox> startup=()=>{popup.UpdateLayout();return Tree(popup).OfType<CheckBox>().Single();};
             popup.UpdateLayout();
-            string version="v"+LocalRelease.Current.ToString(3);
-            if(!Tree(popup).OfType<TextBlock>().Any(t=>t.Text==version))throw new Exception("Missing "+version);
-            Action toggle=()=>{
-                var box=startup();
-                if(box.ActualWidth<60||box.ActualHeight<15)throw new Exception("Checkbox clipped");
-                box.IsChecked=!box.IsChecked;
-                box.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
-            };
-            if(startup().IsChecked!=false)throw new Exception("Unexpected default");
-            toggle();
-            if(fakeValue!="\""+exe+"\" --startup"||startup().IsChecked!=true)throw new Exception("Autostart command");
-            toggle();
-            if(fakeValue!=null||startup().IsChecked!=false)throw new Exception("Autostart removal");
             Action<string> click=label=>{
                 popup.UpdateLayout();
                 var control=Tree(popup).OfType<Border>().Single(b=>AutomationProperties.GetName(b)==label);
@@ -127,7 +113,7 @@ namespace Laniakea {
                     while(holder!=null&&!(holder is Border))holder=VisualTreeHelper.GetParent(holder);
                     if(!(holder is Border card)||card.Focusable||card.Cursor==Cursors.Hand||
                         AutomationProperties.GetName(card).Contains("查询")||card.ToolTip as string!=expected||
-                        !Tree(card).OfType<TextBlock>().Any(t=>t.Text==expected&&t.ActualWidth>0&&t.ActualHeight>0))
+                        !Tree(card).OfType<TextBlock>().Any(t=>t.Text=="—"&&t.ActualWidth>0&&t.ActualHeight>0))
                         throw new Exception(name+" must follow the shared refresh without a manual action: "+expected);
                 }
                 if(Tree(popup).OfType<TextBlock>().Any(t=>t.Text=="点击查询"||t.Text=="待查询"))
@@ -139,17 +125,17 @@ namespace Laniakea {
                 return label.TranslatePoint(new Point(),popup).Y;
             }
 
+            if(Tree(popup).OfType<TextBlock>().Any(t=>t.Text=="退出"||t.Text=="开机启动"))
+                throw new Exception("Low-frequency footer controls leaked onto dashboard");
             double anchor=BalanceTop();
             CheckDashboard();
-            click("切换到 ChatGPT");contains("Codex 周额度");contains("70%");
+            click("切换到 ChatGPT");contains("Codex 额度");contains("70%");contains("80%");
             if(Math.Abs(anchor-BalanceTop())>1)throw new Exception("Balance section shifted between platforms");
-            contains("启用 2 个");contains("未返回");contains("参考规则");contains("API 赠金");contains("$35.21");
+            contains("2 个启用 · 3 个暂停");contains("重置时间");contains("API 赠金");contains("$35.21");
             click("查看计划任务");contains("已启用 2 个");contains("已暂停 3 个");contains("管理计划任务");click("返回");
             click("查看API 赠金");contains("$35.21");contains("$14.79");CheckDashboard();click("返回");
             click("查看额外点数");contains("点数与重置券");click("返回");
             click("查看可用重置券");contains("点数与重置券");click("返回");
-            click("查看深度研究");contains("深度研究");click("返回");
-            click("查看文件库");contains("文件库");click("返回");
             bool refreshed=false;
             var originalRefresh=popup.ChatRefresh;
             popup.ChatRefresh=()=>refreshed=true;
@@ -159,14 +145,14 @@ namespace Laniakea {
             if(!refreshed)throw new Exception("Chat refresh not routed");
             click("查看额度详情");contains("已用 30%");
             click("查看Token 用量");contains("Token 用量");click("返回");contains("已用 30%");click("返回");
-            click("更多资源 · 查看详情");contains("使用统计");contains("模型与工具");
+            click("更多资源 · 查看详情");contains("使用统计");contains("功能与规则");
             if(Tree(popup).OfType<TextBlock>().Any(t=>t.Text.Contains("API 赠金")))
                 throw new Exception("Duplicate API grants entry in resources");
-            foreach(string title in new[]{"使用统计","Pro 模型","语音","图片生成"}){
+            foreach(string title in new[]{"使用统计","Pro 模型","语音","图片生成","深度研究","文件库"}){
                 click("查看"+title);contains(title=="使用统计"?"Token 用量":title);
                 click("返回");contains("更多资源");contains("使用统计");
             }
-            click("返回");contains("Codex 周额度");
+            click("返回");contains("Codex 额度");
             click("切换到 Google");contains("网页应用");
             Console.WriteLine("OK  platform tabs, ChatGPT refresh routing, dashboard and details");
             // A missing provider must not replace refresh actions with setup flows.
@@ -214,15 +200,28 @@ namespace Laniakea {
                 popup.Switch(false);
             }
             Console.WriteLine("OK  four automatic balance cards, refresh routes, no connection prompts, source changes during detail view");
-            click("检查 Laniakea 更新");
+            click("设置");
+            if(!popup.Configuring)throw new Exception("Settings button did not open preferences");
+            popup.UpdateLayout();
+            string version="v"+LocalRelease.Current.ToString(3);
+            if(!Tree(popup).OfType<TextBlock>().Any(t=>t.Text==version))throw new Exception("Missing "+version);
+            Func<CheckBox> startup=()=>{popup.UpdateLayout();return Tree(popup).OfType<CheckBox>().Single();};
+            Action toggle=()=>{
+                var box=startup();
+                if(box.ActualWidth<60||box.ActualHeight<15)throw new Exception("Checkbox clipped");
+                box.IsChecked=!box.IsChecked;
+                box.RaiseEvent(new RoutedEventArgs(CheckBox.ClickEvent));
+            };
+            if(startup().IsChecked!=false)throw new Exception("Unexpected default");
+            toggle();
+            if(fakeValue!="\""+exe+"\" --startup"||startup().IsChecked!=true)throw new Exception("Autostart command");
+            toggle();
+            if(fakeValue!=null||startup().IsChecked!=false)throw new Exception("Autostart removal");
+            click("检查更新");
             await Task.Delay(550);contains("本地无新版");
-            contains("退出");
-            bool exited=false;
-            Action original=popup.Exit;
-            try {popup.Exit=()=>exited=true;click("退出 Laniakea");}
-            finally {popup.Exit=original;}
-            if(!exited)throw new Exception("Quit action not invoked");
-            Console.WriteLine("OK  silent startup, checkbox (mock Run key), updates and quit");
+            click("返回看板");
+            if(popup.Configuring)throw new Exception("Back button did not return to board");
+            Console.WriteLine("OK  silent startup, checkbox (mock Run key), updates and settings entry");
         }
     }
 }

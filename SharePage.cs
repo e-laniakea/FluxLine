@@ -175,8 +175,12 @@ footer{text-align:center;margin-top:22px}
             // labels, even when a caller supplies an unvalidated test snapshot.
             if(!Units.Contains(J.Str(raw,"unit"))||(!raw.ContainsKey("remaining")&&!raw.ContainsKey("used")))
                 return new Reading{Reason="读数无效"};
-            hint=Stamp(J.Num(raw,"at"),r.Old);
-            if(r.Old&&!string.IsNullOrEmpty(r.Reason))hint+=" · "+r.Reason;
+            double at=J.Num(raw,"at");
+            long baseAt=s.Last>0?s.Last:s.Now;
+            if(r.Old||at<=0||Math.Abs(at-baseAt)>600000){
+                hint=Stamp(at,r.Old);
+                if(r.Old&&!string.IsNullOrEmpty(r.Reason))hint+=" · "+r.Reason;
+            }
             return r;
         }
         static void WebCell(StringBuilder b,Snapshot s,string key){

@@ -38,16 +38,16 @@ namespace Laniakea {
             old?.Dispose();
         }
         string ConnectionHint(){
-            if(Connected)return browser.SilentTabs?"已识别插件":"请更新额度助手";
+            if(Connected)return browser.SilentTabs?"已识别扩展":"请更新额度助手";
             var info=services.Detect();
-            if(!info.Extension)return "未能准备插件文件，请检查本机目录权限";
+            if(!info.Extension)return "未能准备扩展文件，请检查本机目录权限";
             if(!info.Chrome)return "请先安装并打开 Chrome";
-            return info.Registration!=""?"请启用本机插件支持":"请载入本版插件，旧版无法配对";
+            return info.Registration!=""?"请启用本机扩展支持":"请载入本版扩展，旧版无法配对";
         }
         void Register(bool add){
             if(!CanChangeSettings())return;
             if(!add&&Enabled.Any(Sources.Chrome)){
-                window.SetupMessage("请先在插件里关闭网页来源和 API 赠金。",true);
+                window.SetupMessage("请先在扩展里关闭网页来源和 API 赠金。",true);
                 return;
             }
             try{
@@ -55,8 +55,8 @@ namespace Laniakea {
                 services.Register(add);
                 if(settings.Configured)settings.Save(Enabled,settings.Paused,null,!add);
                 if(add)PreparePlugin();else StopPlugin();
-                window.SetupMessage(add?ConnectionHint():"已停用插件支持");
-            }catch{window.SetupMessage("无法更改本机插件配置。",true);}
+                window.SetupMessage(add?ConnectionHint():"已停用扩展支持");
+            }catch{window.SetupMessage("无法更改本机扩展配置。",true);}
         }
         internal async Task SetIndependent(bool enable,int minutes){
             if(!Preferences.ValidInterval(minutes))throw new ArgumentOutOfRangeException(nameof(minutes));
@@ -66,7 +66,7 @@ namespace Laniakea {
             await SaveSources(selected,!enable&&settings.Paused,settings.Repository,minutes,true,enable);
             if(!quitting)Tick();
         }
-        async Task SaveSources(Sources selected,bool paused,string repo,int? intervalMinutes=null,bool deploy=false,bool? independent=null){
+        async Task SaveSources(Sources selected,bool paused,string repo,int? intervalMinutes=null,bool deploy=false,bool? independent=null,bool keepSetup=false){
             changing=true;
             try{
                 var previous=Enabled;
@@ -109,10 +109,12 @@ namespace Laniakea {
                 else if(!previous.Any(Sources.Google)||wasPaused||deploy)webDue=now;
                 else if(oldMinutes!=settings.IntervalMinutes&&webCancel==null)
                     webDue=Math.Max(now,lastWebAt+settings.WebInterval);
-                bool preferChat=selected.Any(Sources.Codex)?window.IsChat||!previous.Any(Sources.Codex):
-                    window.IsChat&&!previous.Any(Sources.Codex)&&previous.Any(Sources.Grants);
-                window.EndSetup(selected.UseChat(preferChat));
-                store.SelectChat(window.IsChat);
+                if(!keepSetup){
+                    bool preferChat=selected.Any(Sources.Codex)?window.IsChat||!previous.Any(Sources.Codex):
+                        window.IsChat&&!previous.Any(Sources.Codex)&&previous.Any(Sources.Grants);
+                    window.EndSetup(selected.UseChat(preferChat));
+                    store.SelectChat(window.IsChat);
+                }
             }finally{changing=false;Update();}
         }
         async Task<string> HandlePlugin(IQuotaLink link,string json){

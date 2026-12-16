@@ -1,6 +1,7 @@
 package com.laniakea.dashboard;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.*;
 import android.content.res.Configuration;
 import android.graphics.Typeface;
@@ -360,7 +361,15 @@ public final class MainActivity extends Activity {
             bar.addView(refresh,-2,px(48));
         }
         bar.addView(barButton(url==null?"关闭":"断开",v->{
-            if(endpoint!=null)forget();
+            if(endpoint!=null){
+                new AlertDialog.Builder(this)
+                    .setTitle("断开配对？")
+                    .setMessage("断开后需要重新扫码才能查看额度。")
+                    .setNegativeButton("取消",null)
+                    .setPositiveButton("断开",(d,w)->{forget();entry();})
+                    .show();
+                return;
+            }
             entry();
         }),-2,px(48));
         holder.addView(bar,line(0,54));
@@ -413,7 +422,7 @@ public final class MainActivity extends Activity {
     }
     private static String stamp(long at) {
         return at<=0?"暂时没有可用快照":"额度同步于 "+
-            new SimpleDateFormat("yyyy/MM/dd HH:mm:ss",Locale.getDefault()).format(new Date(at));
+            new SimpleDateFormat("MM/dd HH:mm",Locale.getDefault()).format(new Date(at));
     }
     private void load(){load(false);}
     private void load(boolean requestRefresh) {

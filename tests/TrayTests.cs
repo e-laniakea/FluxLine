@@ -146,10 +146,13 @@ namespace Laniakea {
                 p.CloudLink=()=>"https://laniakea-0123456789ab.example.workers.dev/#"+new string('A',43);
                 p.OpenSetup(env,false,false,false);
                 p.Height=p.DesiredHeight;capture("settings");
+                p.OpenAdvanced();
+                p.Height=p.DesiredHeight;capture("advanced");
                 p.OpenCloud();p.Height=p.DesiredHeight;capture("pairing-test");
-                p.OpenSetup(env,false,false,false);p.Height=660;
-                p.BrowserInstructions("请在扩展管理页核对版本号");capture("browser");
+                p.OpenSetup(env,false,false,false);
+                p.BrowserInstructions("请在扩展管理页核对版本号");p.Height=p.DesiredHeight;capture("browser");
                 p.EndSetup(false);p.UpdateView(snap,false,"","",snap.Due);
+                p.Height=p.DesiredHeight;
                 p.Navigate(1);capture("limits");p.Navigate(2);capture("more");
                 p.Switch(true);capture("chat");
                 p.SetTheme(false,false);capture("chat-light");p.SetTheme(true,false);

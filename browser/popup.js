@@ -59,15 +59,15 @@ function paint(){
   }
   primary.disabled=fields.disabled||invalid||none||(busy&&!saving);
   primary.textContent=working?'请稍候…':busy&&!saving?'刷新中…':
-    mode==='start'?'开启自动采集':saving?'保存设置':mode==='resume'?'恢复自动刷新':'立即刷新';
+    mode==='start'?'开启自动刷新':saving?'保存设置':mode==='resume'?'恢复自动刷新':'立即刷新';
   let tip='';
   if(current){
     if(current.configured&&(current.sources&~mask))tip='保存后会清除取消勾选的来源读数。';
     else if(!current.configured&&mask){
       const names=['Codex','Google 网页','Antigravity','API 赠金'].filter((_,i)=>mask&(1<<i));
-      tip='将启用 '+names.join('、')+'。可在「更多选项」调整。';
-    }else if(!mask)tip='请在「更多选项」选择要采集的来源。';
-    else if(none)tip='更新看板后可自动查询赠金。';
+      tip='将启用 '+names.join('、')+'。可在「数据来源」调整。';
+    }else if(!mask)tip='请在「数据来源」选择要刷新的来源。';
+    else if(none)tip='更新看板后可自动刷新赠金。';
     else if(edited)tip='保存后按新设置刷新。';
   }
   const hint=byId('hint');

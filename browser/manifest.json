@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Laniakea 3.6.10 · 额度助手",
-  "version": "3.6.10",
-  "description": "一键开启额度采集，自动同步到 Laniakea 看板。可调整刷新间隔。启用 API 赠金后按计划查询当前组织余额。",
+  "name": "Laniakea 3.6.11 · 额度助手",
+  "version": "3.6.11",
+  "description": "一键开启自动刷新，同步到 Laniakea 看板。可调整刷新间隔。启用 API 赠金后按计划查询当前组织余额。",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAurV+yNU3ANsNkF9GYTpw3GH/V/Du2xP7DwDT3WKf4MM24eXCmQ7uEnpH8UJxrGdKcYwP1v2sjtRw5tx28BdUh8s5yMwIMCU4nfvcY/Uzdv4igdrYK+XjE/E9cD6Ci/4ZHIeskbObTIwR+Df//RGAdNZA0WTBSou/ywTYVIPfmxiy8YgxQF+fq6iPtS2g0nxKxzFIE97nfREvAs8Mws2kYfcIkF7qEvDm7PFuj2uu8kqB/5WTbw7MsotOF4YQH8jfGepnxLpixLYQgdE2OjjiF1IheWkNVT/Gq9q6cbL4fepCVngNAjMDNfq773Gsxwm5CLzABU9onc2A5O34vPzDzQIDAQAB",
   "minimum_chrome_version": "110",
   "permissions": [

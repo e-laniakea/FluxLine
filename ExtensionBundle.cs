@@ -32,18 +32,18 @@ namespace Laniakea {
         internal static bool Matches(string folder)=>Directory.Exists(folder)&&Files.All(name=>Equal(Path.Combine(folder,name),Read(name)));
 
         internal static string Extract(string root){
-            if(!Valid())throw new IOException("缺少插件资源");
+            if(!Valid())throw new IOException("缺少扩展资源");
             var folder=Path.Combine(root,"browser");
             foreach(string directory in new[]{root,folder}){
                 if((Directory.CreateDirectory(directory).Attributes&FileAttributes.ReparsePoint)!=0)
-                    throw new IOException("插件目录不能是重定向路径");
+                    throw new IOException("扩展目录不能是重定向路径");
             }
             foreach(string name in Files){
                 var path=Path.Combine(folder,name);
                 var bytes=Read(name);
                 if(Equal(path,bytes))continue;
                 if(File.Exists(path)&&(File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)
-                    throw new IOException("插件文件不能是链接");
+                    throw new IOException("扩展文件不能是链接");
                 var tmp=Path.Combine(folder,Guid.NewGuid().ToString("N")+".tmp");
                 try{
                     using(var file=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
@@ -51,7 +51,7 @@ namespace Laniakea {
                     if(File.Exists(path))File.Replace(tmp,path,null);else File.Move(tmp,path);
                 }finally{if(File.Exists(tmp))File.Delete(tmp);}
             }
-            if(!Matches(folder))throw new IOException("插件校验失败");
+            if(!Matches(folder))throw new IOException("扩展校验失败");
             return folder;
         }
     }

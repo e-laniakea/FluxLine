@@ -31,7 +31,7 @@ namespace Laniakea {
             b.BorderThickness=new Thickness(1);b.BorderBrush=B(Divider);
             return b;
         }
-        CheckBox StartupCheck(){
+        CheckBox StartupCheck(Action<string,bool> onChange=null){
             bool enabled=false,valid=true;
             try{enabled=Login.Enabled;}catch{valid=false;}
             var root=Row(30,21,0);
@@ -49,57 +49,63 @@ namespace Laniakea {
             check.MouseEnter+=(s,e)=>box.BorderBrush=B(Sky);
             check.MouseLeave+=(s,e)=>box.BorderBrush=B(enabled?CheckFill:CheckEdge);
             check.Click+=(s,e)=>{
-                try{Login.Enabled=check.IsChecked==true;footerNote=Login.Enabled?"已开启静默启动":"已关闭开机启动";}
-                catch{footerNote="无法更改启动项";}
-                Footer();
+                bool ok=true;string msg;
+                try{
+                    Login.Enabled=check.IsChecked==true;
+                    enabled=Login.Enabled;
+                    box.Background=B(enabled?CheckFill:Tile);
+                    box.BorderBrush=B(enabled?CheckFill:CheckEdge);
+                    box.Child=enabled?Glyph("tick",Tick,12):null;
+                    msg=enabled?"已开启静默启动":"已关闭开机启动";
+                }catch{ok=false;msg="无法更改启动项";}
+                if(onChange!=null)onChange(msg,!ok);
+                else{footerNote=msg;Footer();}
             };
             return check;
         }
         void Footer(){
             if(Configuring)return;
             footer.Children.Clear();
-            var line=Put(footer,Rule());line.VerticalAlignment=VerticalAlignment.Top;
-            var option=Put(footer,Row(35,0,-1));
-            option.VerticalAlignment=VerticalAlignment.Top;option.Margin=M(0,2);
-            Put(option,StartupCheck());
-            if(available!=null&&footerNote==""&&!checking){
-                var update=Button(Txt("查看新版 v"+available.Number.ToString(3)+"  ↗",12,Sky),available.Folder==null?"打开 GitHub Releases":"打开新版所在文件夹",ShowRelease);
-                update.Padding=M(5,5,0,5);
-                Put(option,update,1,true);
-            }else{
-                string version="v"+LocalRelease.Current.ToString(3);
-                var msg=Txt(checking?"正在检查版本…":footerNote!=""?footerNote:version,11.5,footerNote!=""?Sky:Sub);
-                msg.ToolTip=footerNote!=""?footerNote:"Laniakea "+version;
-                Put(option,msg,1,true);
+            if(footerNote!=""){
+                var msg=Txt(footerNote,11.5,Sky);
+                msg.ToolTip=footerNote;
+                msg.VerticalAlignment=VerticalAlignment.Center;
+                footer.Children.Add(msg);
             }
-            var actions=Put(footer,Row(31,-1,8,-1));
-            actions.VerticalAlignment=VerticalAlignment.Bottom;actions.Margin=M(0,0,0,12);
-            Put(actions,FooterButton("updates","检查更新",CheckUpdates,"检查 Laniakea 更新"));
-            Put(actions,FooterButton("exit","退出",()=>Exit?.Invoke(),"退出 Laniakea"),2);
+        }
+        void RefreshUpdateUi(string message="",bool error=false){
+            if(Configuring&&setup==SetupPage.Home){
+                SetupView(SetupPage.Home);
+                if(message!="")SetupMessage(message,error);
+            }else if(IsVisible&&!Configuring){
+                if(message!="")footerNote=message;
+                Footer();
+            }
         }
         internal async void CheckUpdates(){
             if(checking)return;
             string channel=Repository;
-            checking=true;footerNote="";available=null;Footer();
+            checking=true;footerNote="";available=null;RefreshUpdateUi();
+            string result="";bool error=false;
             try{
                 if(channel!=""){
                     var latest=await Task.Run(()=>ReleaseChannel.Latest(channel));
                     if(channel!=Repository)return;
                     if(latest>LocalRelease.Current)available=new LocalRelease{Number=latest};
-                    else footerNote="已是最新正式版 · v"+LocalRelease.Current.ToString(3);
+                    else result="已是最新正式版 · v"+LocalRelease.Current.ToString(3);
                 }else{
                     available=await Task.Run(()=>LocalRelease.FindNewer(LocalRelease.Location,LocalRelease.Current));
-                    if(available==null)footerNote="本地无新版";
+                    if(available==null)result="本地无新版";
                 }
-            }catch{available=null;footerNote=channel!=""?"检查失败，请核对仓库、网络和正式版":"无法检查本机版本";}
-            finally{checking=false;if(IsVisible&&!Configuring)Footer();}
+            }catch{available=null;error=true;result=channel!=""?"检查失败，请核对仓库、网络和正式版":"无法检查本机版本";}
+            finally{checking=false;RefreshUpdateUi(result,error);}
         }
         void ShowRelease(){
             try{
                 if(available!=null&&available.Folder==null){Official(ReleaseChannel.Page(Repository));return;}
                 if(available==null||!Directory.Exists(available.Folder))throw new DirectoryNotFoundException();
                 Process.Start(new ProcessStartInfo(available.Folder){UseShellExecute=true});
-            }catch{available=null;footerNote="无法打开新版文件夹";Footer();}
+            }catch{available=null;RefreshUpdateUi("无法打开新版文件夹",true);}
         }
     }
 }

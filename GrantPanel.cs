@@ -17,7 +17,7 @@ namespace Laniakea {
             if(g.Status=="invalid")return "账单格式待核对";
             if(g.Status=="login")return "需登录 OpenAI Platform";
             if(g.Status=="noBilling")return "无账单访问权限";
-            if(g.Status=="")return "等待自动查询";
+            if(g.Status=="")return "等待自动刷新";
             if(g.Status=="ok"&&data.WebOld(g.At))return "等待更新";
             return Snapshot.State(g.Status);
         }
@@ -54,7 +54,7 @@ namespace Laniakea {
             body.Children.Add(Rule(0,6));
             InlineAction(GrantBusy?"停止查询":"查询当前组织赠金",()=>QueryGrants?.Invoke());
             if(!GrantBusy&&GrantHint==""&&GrantDue>data.Now&&GrantDue<long.MaxValue)
-                ChatText("下次自动更新  "+Snapshot.Local(GrantDue,"MM/dd HH:mm"),Dim,3);
+                ChatText("下次自动刷新  "+Snapshot.Local(GrantDue,"MM/dd HH:mm"),Dim,3);
             if(state.Length>0)ChatText(state+(g.HasValue?"，下方为上次读数。":""),GrantBusy?Sky:Amber,2);
             if(g.HasValue){
                 var tone=state.Length>0?Amber:Mint;
@@ -87,7 +87,7 @@ namespace Laniakea {
                 }
                 body.Children.Add(Rule(10,0));
             }
-            ChatText("美元赠金按所选组织单独计算，与 Codex 账号分开。日常浏览器打开后，赠金按设定间隔自动更新。无权限时请联系组织管理员。");
+            ChatText("美元赠金按所选组织单独计算，与 Codex 账号分开。日常浏览器打开后，赠金按设定间隔自动刷新。无权限时请联系组织管理员。");
             Jump("官方赠金明细",GrantUrl);
         }
     }

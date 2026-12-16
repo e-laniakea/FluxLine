@@ -50,7 +50,7 @@ namespace Laniakea {
             if(EnabledSources==Sources.None)Section("empty",()=>{
                 var title=Txt("选择一个来源，查看你的额度",17,Ink,true);
                 title.Margin=M(0,36,0,4);body.Children.Add(title);
-                ChatText("所有查询都已关闭。点击浏览器里的星标插件可开启自动采集。",Sub);
+                ChatText("所有查询都已关闭。点击右上角的设置图标，选择数据来源。",Sub);
                 InlineAction("登录 Google",()=>Accounts?.Invoke());
             });
             else if(page==1)Section(J.Json(J.Obj(data.Raw,"apiProject"))+onlyAvailable+ActiveGroup+progress+notice+WebPaused+data.Now/60000,Project);
@@ -72,11 +72,11 @@ namespace Laniakea {
             var b=Button(row,title,run,Tile);b.Margin=M(0,6,0,4);body.Children.Add(b);
         }
         void DetailQuery(string group,string label){
-            if(ActiveGroup=="common")ChatText(progress!=""?progress:"正在自动查询…",Sky,2);
+            if(ActiveGroup=="common")ChatText(progress!=""?progress:"正在自动刷新…",Sky,2);
             else if(ActiveGroup==group)InlineAction((progress!=""?progress:"正在查询")+" · 停止",()=>QueryWeb?.Invoke(group));
             else InlineAction(label,()=>QueryWeb?.Invoke(group));
             if(notice!=""&&ActiveGroup=="")ChatText(notice,WebPaused?Amber:Dim,2);
-            if(WebPaused)ChatText("自动查询已暂停。点首页刷新可恢复。",Amber,2);
+            if(WebPaused)ChatText("自动刷新已暂停。点首页刷新可恢复。",Amber,2);
         }
     }
 }
