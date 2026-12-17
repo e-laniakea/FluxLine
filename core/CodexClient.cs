@@ -163,7 +163,7 @@ namespace Laniakea {
                 }
                 throw new CodexException("invalid");
             }
-            Send(@"{""id"":1,""method"":""initialize"",""params"":{""clientInfo"":{""name"":""laniakea"",""title"":""Laniakea"",""version"":""3.6.11""}}}");
+            Send(@"{""id"":1,""method"":""initialize"",""params"":{""clientInfo"":{""name"":""laniakea"",""title"":""Laniakea"",""version"":""3.6.12""}}}");
             Receive(1);
             Send(@"{""method"":""initialized"",""params"":{}}");
             string owner="";

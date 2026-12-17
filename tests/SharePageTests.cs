@@ -52,11 +52,11 @@ namespace Laniakea {
                 },
                 ["grants"]=new D{["at"]=now,["status"]="ok",["rows"]=new[]{grant}}
             };
-            string Render(Sources choices,bool live=false,long elapsed=0)=>
-                SharePage.Render(new Snapshot(raw,now+elapsed),choices,live);
-            string all=Render(Sources.All,true);
+            string Render(Sources choices,long elapsed=0)=>
+                SharePage.Render(new Snapshot(raw,now+elapsed),choices);
+            string all=Render(Sources.All);
             Check(all.Contains("<meta name=\"application-name\" content=\"Laniakea\">")&&
-                all.Contains("<meta http-equiv=\"refresh\" content=\"60\">"),"Android marker and automatic reload");
+                all.Contains("云端快照"),"Android marker and cloud snapshot mode");
             Check(!all.Contains(hidden)&&!all.Contains("privatelabel")&&!all.Contains("example.invalid")&&
                 !Regex.IsMatch(all,@"<(script|form|link|img|iframe|object|embed|input)\b|\b(href|src)\s*=|url\(",RegexOptions.IgnoreCase),
                 "private or executable content");
@@ -72,11 +72,11 @@ namespace Laniakea {
             Check(billing.Contains("$38.46")&&!billing.Contains("Gemini")&&!billing.Contains("ChatGPT"),"isolated grants");
             string empty=Render(Sources.None);
             Check(!empty.Contains("63.25%")&&!empty.Contains("56,789")&&!empty.Contains("$38.46"),"disabled sources");
-            Check(Render(Sources.Google,false,Snapshot.Interval+120000).Contains("上次"),"old values labelled");
+            Check(Render(Sources.Google,Snapshot.Interval+120000).Contains("上次"),"old values labelled");
             var quick=new Snapshot(raw,now+300000,false,60000);
-            Check(SharePage.Render(quick,Sources.Grants,false).Contains("上次")&&
-                SharePage.Render(quick,Sources.Codex,false).Contains("上次")&&
-                SharePage.Render(quick,Sources.Agy,false).Contains("上次"),"all enabled sources follow the configured interval");
+            Check(SharePage.Render(quick,Sources.Grants).Contains("上次")&&
+                SharePage.Render(quick,Sources.Codex).Contains("上次")&&
+                SharePage.Render(quick,Sources.Agy).Contains("上次"),"all enabled sources follow the configured interval");
             var taskInfo=J.Obj(J.Obj(raw,"chatgpt"),"tasks");
             taskInfo["stale"]=true;
             taskInfo["at"]=now-600000;
@@ -85,7 +85,7 @@ namespace Laniakea {
             Check(!Render(Sources.Grants).Contains("$38.46"),"expired grants hidden");
             J.Obj(raw,"chatgpt")["status"]="login";
             Check(!Render(Sources.Codex).Contains("56,789"),"signed-out account hidden");
-            Check(SharePage.Render(new Snapshot(new D{["web"]=new D{["storage"]=Web(20480,"GB")},["webState"]=new D{["storage"]="ok"}},now),Sources.Google,false).Contains("20 TB"),"TB unit formatting");
+            Check(SharePage.Render(new Snapshot(new D{["web"]=new D{["storage"]=Web(20480,"GB")},["webState"]=new D{["storage"]="ok"}},now),Sources.Google).Contains("20 TB"),"TB unit formatting");
             Console.WriteLine("OK  responsive share page, source isolation, private fields, fixed numeric data, stale values and expiry");
         }
     }

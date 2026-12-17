@@ -30,9 +30,10 @@ namespace Laniakea {
                         menu.DrawToBitmap(bmp,menu.ClientRectangle);
                         bmp.Save(Path.Combine(dest,dark?"menu-dark.png":"menu-light.png"),ImageFormat.Png);
                         int row=menu.Items[1].Bounds.Top+menu.Items[1].Height/2;
-                        int surface=dark?0x2B:0xF9,hover=dark?0x3D:0xE5;
-                        if(bmp.GetPixel(2,2).ToArgb()!=Color.FromArgb(surface,surface,surface).ToArgb()||
-                           bmp.GetPixel(5,row).ToArgb()!=Color.FromArgb(hover,hover,hover).ToArgb())
+                        Color surface=dark?Color.FromArgb(0x1E,0x1E,0x22):Color.FromArgb(0xFA,0xFA,0xFC);
+                        Color hover=dark?Color.FromArgb(0x2E,0x2E,0x36):Color.FromArgb(0xEC,0xEC,0xF0);
+                        if(bmp.GetPixel(2,2).ToArgb()!=surface.ToArgb()||
+                           bmp.GetPixel(5,row).ToArgb()!=hover.ToArgb())
                             throw new Exception("Unexpected menu background");
                     }
                 }

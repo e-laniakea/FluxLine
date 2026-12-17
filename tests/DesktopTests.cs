@@ -62,18 +62,7 @@ namespace Laniakea {
                     image.Save(Path.Combine(dest,"star"+size+".png"),ImageFormat.Png);
                 }
             }
-            string staging=Directory.CreateDirectory(Path.Combine(root,"Laniakea-3.0","dist")).FullName;
-            string newest=Directory.CreateDirectory(Path.Combine(root,"Laniakea-"+LocalRelease.Current.ToString(3),"dist")).FullName;
-            File.Copy(typeof(DesktopTests).Assembly.Location,Path.Combine(newest,"Laniakea-Portable.exe"));
-            var newer=LocalRelease.FindNewer(staging,new Version(3,0,0,0));
-            if(newer?.Number!=LocalRelease.Current||newer.Folder!=newest||
-                LocalRelease.FindNewer(staging,LocalRelease.Current)!=null)throw new Exception("Local release check");
-            string olderZip=Directory.CreateDirectory(Path.Combine(root,"zips","Laniakea-3.5.0-Portable-win-x64")).FullName;
-            string latestZip=Directory.CreateDirectory(Path.Combine(root,"zips","Laniakea-"+LocalRelease.Current.ToString(3)+"-Portable-win-x64")).FullName;
-            File.Copy(typeof(DesktopTests).Assembly.Location,Path.Combine(latestZip,"Laniakea-Portable.exe"));
-            if(LocalRelease.FindNewer(olderZip,new Version(3,5,0,0))?.Folder!=latestZip||
-                LocalRelease.FindNewer(latestZip,LocalRelease.Current)!=null)throw new Exception("Extracted portable update check");
-            Console.WriteLine("OK  star (9 sizes, transparent center and edges) and local version detection");
+            Console.WriteLine("OK  star (9 sizes, transparent center and edges)");
         }
         internal static IEnumerable<DependencyObject> Tree(DependencyObject node){
             yield return node;
@@ -109,9 +98,8 @@ namespace Laniakea {
                 CheckDashboard();
                 foreach(string name in new[]{"Flow","Flow Music","Colab","Google AI 点数"}){
                     var title=Tree(popup).OfType<TextBlock>().Single(t=>t.Text==name);
-                    DependencyObject holder=title;
-                    while(holder!=null&&!(holder is Border))holder=VisualTreeHelper.GetParent(holder);
-                    if(!(holder is Border card)||card.Focusable||card.Cursor==Cursors.Hand||
+                    DependencyObject holder=VisualTreeHelper.GetParent(title);
+                    if(!(holder is StackPanel card)||card.Focusable||card.Cursor==Cursors.Hand||
                         AutomationProperties.GetName(card).Contains("查询")||card.ToolTip as string!=expected||
                         !Tree(card).OfType<TextBlock>().Any(t=>t.Text=="—"&&t.ActualWidth>0&&t.ActualHeight>0))
                         throw new Exception(name+" must follow the shared refresh without a manual action: "+expected);
@@ -119,23 +107,19 @@ namespace Laniakea {
                 if(Tree(popup).OfType<TextBlock>().Any(t=>t.Text=="点击查询"||t.Text=="待查询"))
                     throw new Exception("Manual balance prompt remained");
             }
-            double BalanceTop(){
+            Action<string> checkAction=label=>{
                 popup.UpdateLayout();
-                var label=Tree(popup).OfType<TextBlock>().Single(t=>t.Text=="可用余额");
-                return label.TranslatePoint(new Point(),popup).Y;
-            }
+                if(!Tree(popup).OfType<Border>().Any(b=>AutomationProperties.GetName(b)==label))
+                    throw new Exception("Missing action "+label);
+            };
 
             if(Tree(popup).OfType<TextBlock>().Any(t=>t.Text=="退出"||t.Text=="开机启动"))
                 throw new Exception("Low-frequency footer controls leaked onto dashboard");
-            double anchor=BalanceTop();
             CheckDashboard();
             click("切换到 ChatGPT");contains("Codex 额度");contains("70%");contains("80%");
-            if(Math.Abs(anchor-BalanceTop())>1)throw new Exception("Balance section shifted between platforms");
-            contains("2 个启用 · 3 个暂停");contains("重置时间");contains("API 赠金");contains("$35.21");
-            click("查看计划任务");contains("已启用 2 个");contains("已暂停 3 个");contains("管理计划任务");click("返回");
+            contains("2 个启用 · 3 个暂停");contains("API 赠金");contains("$35.21");
+            checkAction("查看计划任务");
             click("查看API 赠金");contains("$35.21");contains("$14.79");CheckDashboard();click("返回");
-            click("查看额外点数");contains("点数与重置券");click("返回");
-            click("查看可用重置券");contains("点数与重置券");click("返回");
             bool refreshed=false;
             var originalRefresh=popup.ChatRefresh;
             popup.ChatRefresh=()=>refreshed=true;
@@ -143,20 +127,12 @@ namespace Laniakea {
             click(AutomationProperties.GetName(refreshControl));
             popup.ChatRefresh=originalRefresh;
             if(!refreshed)throw new Exception("Chat refresh not routed");
-            click("查看额度详情");contains("已用 30%");
-            click("查看Token 用量");contains("Token 用量");click("返回");contains("已用 30%");click("返回");
-            click("更多资源 · 查看详情");contains("使用统计");contains("功能与规则");
-            if(Tree(popup).OfType<TextBlock>().Any(t=>t.Text.Contains("API 赠金")))
-                throw new Exception("Duplicate API grants entry in resources");
-            foreach(string title in new[]{"使用统计","Pro 模型","语音","图片生成","深度研究","文件库"}){
-                click("查看"+title);contains(title=="使用统计"?"Token 用量":title);
-                click("返回");contains("更多资源");contains("使用统计");
-            }
-            click("返回");contains("Codex 额度");
+            click("查看额度详情");contains("已用 30%");contains("Token 用量");click("返回");contains("Codex 额度");
+            click("查看Token 用量");contains("Token 用量");click("返回");contains("Codex 额度");
             click("切换到 Google");contains("网页应用");
             Console.WriteLine("OK  platform tabs, ChatGPT refresh routing, dashboard and details");
             // A missing provider must not replace refresh actions with setup flows.
-            bool wasReady=popup.BrowserReady,wasPaused=popup.WebPaused;
+            bool wasPaused=popup.WebPaused;
             string oldGroup=popup.ActiveGroup;
             var originalGoogle=popup.Refresh;
             var originalWeb=popup.QueryWeb;
@@ -165,7 +141,6 @@ namespace Laniakea {
             var route=new List<string>();
             var blank=new Snapshot(new Dictionary<string,object>(),Snapshot.Clock);
             try{
-                popup.BrowserReady=false;
                 popup.Refresh=()=>route.Add("common");
                 popup.QueryWeb=group=>route.Add(group);
                 popup.QueryGrants=()=>route.Add("grants");
@@ -194,7 +169,7 @@ namespace Laniakea {
                 if(!popup.IsChat||Tree(popup).OfType<TextBlock>().Any(t=>t.Text=="API 赠金"||t.Text=="Google"))
                     throw new Exception("Disabled sources still accessible after changing preferences");
             }finally{
-                popup.BrowserReady=wasReady;popup.EnabledSources=sources;
+                popup.EnabledSources=sources;
                 popup.WebPaused=wasPaused;popup.ActiveGroup=oldGroup;
                 popup.Refresh=originalGoogle;popup.QueryWeb=originalWeb;popup.QueryGrants=originalGrant;
                 popup.Switch(false);
@@ -217,11 +192,10 @@ namespace Laniakea {
             if(fakeValue!="\""+exe+"\" --startup"||startup().IsChecked!=true)throw new Exception("Autostart command");
             toggle();
             if(fakeValue!=null||startup().IsChecked!=false)throw new Exception("Autostart removal");
-            click("检查更新");
-            await Task.Delay(550);contains("本地无新版");
             click("返回看板");
             if(popup.Configuring)throw new Exception("Back button did not return to board");
-            Console.WriteLine("OK  silent startup, checkbox (mock Run key), updates and settings entry");
+            Console.WriteLine("OK  silent startup, checkbox (mock Run key) and settings entry");
+            await Task.CompletedTask;
         }
     }
 }

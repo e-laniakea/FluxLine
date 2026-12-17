@@ -143,7 +143,7 @@ if (![Environment]::Is64BitOperatingSystem) {throw '需要 Windows x64。'}
 Write-Host 'Laniakea · 部署到自己的 Cloudflare 账户'
 Write-Host '本配置支持 Workers Free。请核对账户套餐，超出免费限制时同步可能暂停。'
 Write-Host '电脑将加密上传最近的额度快照。持有配对链接的人可以查看额度并请求刷新。'
-Write-Host '请先右键托盘星标退出旧版。已有 3.6 配置会继续使用，首次部署可能需要浏览器授权。'
+Write-Host '请先右键托盘图标退出旧版。已有 3.6 配置会继续使用，首次部署可能需要浏览器授权。'
 foreach ($file in $files) { [void](Get-LaniakeaFile $file) }
 while (Test-LaniakeaTray) {
     if ((Read-Host '请退出当前 3.6 托盘。退出后按回车继续，输入 Q 取消') -eq 'Q') {throw '部署已取消。'}
@@ -190,5 +190,5 @@ try {
         catch { Write-Warning "临时工具目录仍在使用，可稍后清理 $($runtime.Temporary)" }
     }
 }
-Write-Host '部署完成。右键星标选择「手机配对」，打开 Android 应用扫码配对。'
+Write-Host '部署完成。右键托盘图标选择「手机配对」，打开 Android 应用扫码配对。'
 Start-Process -FilePath $exe -WorkingDirectory (Split-Path -Parent $exe) -WindowStyle Normal

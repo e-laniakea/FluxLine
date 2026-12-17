@@ -5,10 +5,8 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {join} = require('node:path');
 const {Script} = require('node:vm');
-const script = new Script(readFileSync(join(__dirname,'../browser/grant-page.js'),'utf8'));
+const script = new Script(readFileSync(join(__dirname,'../readers/grant-page.js'),'utf8'));
 const url = 'https://platform.openai.com/settings/organization/billing/credit-grants';
-const id = 'a'.repeat(32);
-const sender = {id, url:'chrome-extension://' + id + '/worker.js'};
 const headers = ['Received', 'State', 'Balance', 'Expires'];
 const active = ['Feb 29, 2024', 'Available', '$6.35 / $10.00', 'Dec 25, 2098'];
 const expected = {issued:'2024-02-29',expires:'2098-12-25',cents:635,total:1000};
@@ -22,10 +20,8 @@ function table(rows,head=headers) {
   };
 }
 function query(o={}) {
-  let listen, result;
   const window = {};
   window.top = o.frame ? {} : window;
-  const chrome = {runtime:{id,onMessage:{addListener:f=>listen=f}}};
   const document = {
     visibilityState:o.visible?'visible':'hidden',
     get body() {throw Error('outside the billing table');},
@@ -37,15 +33,15 @@ function query(o={}) {
       return o.heading ? [element('H1',o.heading)] : [];
     }
   };
-  script.runInNewContext({chrome,window,location:{href:o.url??url},document});
-  listen({kind:o.kind??'readGrants'},o.sender??sender,data=>result=JSON.parse(JSON.stringify(data)));
-  return result;
+  const ctx = {window,location:{href:o.url??url},document};
+  script.runInNewContext(ctx);
+  const raw = ctx.readGrantPage();
+  return raw === undefined ? undefined : JSON.parse(JSON.stringify(raw));
 }
 
 for(const scope of [
-  {sender:{id:'wrong'}}, {sender:{...sender,tab:{id:1}}}, {sender:{id,url:'https://example.org/'}},
   {url:url+'?a=1'}, {url:url+'#fragment'}, {url:url+'/'}, {url:url.replace('platform','api')},
-  {visible:true}, {frame:true}, {kind:'anythingElse'}
+  {visible:true}, {frame:true}
 ]) assert.equal(query(scope),undefined);
 assert.deepEqual(query(),{state:'ok',rows:[expected]});
 assert.deepEqual(query({rows:[['Jan 17, 2023','Inactive','$0.00 / $27.00','-']],summary:'USD $27.00 / $27.00'}),

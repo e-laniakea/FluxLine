@@ -49,22 +49,14 @@ namespace Laniakea {
                 CloudTests.Run(dest,sample);
                 MenuTests.Run(dest);ThemeIconTests.Run(dest);
                 DesktopTests.Run(dest,root);
-                string extracted=ExtensionBundle.Extract(Path.Combine(root,"standalone"));
-                if(!ExtensionBundle.Matches(extracted)||!ChromeSetup.ExtensionAvailable(extracted)||
-                    !ExtensionBundle.Matches(ChromeSetup.ExtensionFolder))
-                    throw new Exception("Packaged Chrome resources differ from source");
-                File.WriteAllText(Path.Combine(extracted,"popup.js"),"broken");
-                if(ExtensionBundle.Matches(extracted)||ExtensionBundle.Extract(Path.Combine(root,"standalone"))!=extracted||
-                    !ExtensionBundle.Matches(extracted))throw new Exception("Unpacked extension repair");
-                Console.WriteLine("OK  standalone EXE, exact embedded extension, stable path and repair");
                 if(args.Contains("--cache")){
-                    var folder=ChromeSetup.DataDir;
+                    var folder=QuotaProfile.DataDir;
                     string name="tray_usage.json";
                     File.Copy(Path.Combine(folder,name),Path.Combine(root,name));
                 }
                 var store=new UsageStore(root);
-                GrantTests.Run(root);BrowserMeterTests.Run(root);BrowserLinkTests.Run();TrialServices.Policies(root);
-                IndependentTests.Boundaries(root);SharePageTests.Run();ShareQrTests.Run();ShareServerTests.Run();
+                GrantTests.Run(root);BrowserMeterTests.Run(root);TrialServices.Policies(root);
+                IndependentTests.Boundaries(root);SharePageTests.Run();ShareQrTests.Run();
                 if(args.Contains("--agy-live")){
                     var fresh=AgyUsage.ReadAsync(CancellationToken.None).GetAwaiter().GetResult();
                     store.SetAgy(fresh);
@@ -103,10 +95,10 @@ namespace Laniakea {
                     snap.Raw["agy"]=AgyUsage.Parse("Gemini Models\tWeekly Limit Remaining\t94%\nGemini Models\tFive Hour Limit Remaining\t81%\nClaude and GPT models\tWeekly Limit Remaining\t63%\nClaude and GPT models\tFive Hour Limit Remaining\t97%");
                     snap.Raw["chatgpt"]=SampleChat(snap.Now);
                     snap.Raw["grants"]=SampleGrants(snap.Now);
-                    File.WriteAllText(Path.Combine(dest,"Laniakea-demo.html"),SharePage.Render(snap,Sources.All,false)
-                        .Replace("离线快照","演示数据"));
+                    File.WriteAllText(Path.Combine(dest,"Laniakea-demo.html"),SharePage.Render(snap,Sources.All)
+                        .Replace("云端快照","演示数据"));
                 }
-                var p=new Panel{BrowserReady=true};
+                var p=new Panel();
                 if(args.Contains("--cache")){
                     // Show the installed program's actual startup state, not Check.exe's.
                     const string run=@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run";
@@ -115,8 +107,9 @@ namespace Laniakea {
                         _=>{throw new InvalidOperationException("Capture is read only");});
                 }
                 p.UpdateView(snap,false,"","",snap.Due);
-                p.Height=p.DesiredHeight;
+                p.FitHeight();
                 Action<string> capture=name=>{
+                    p.FitHeight();
                     var host=(FrameworkElement)p.Content;
                     var size=new Size(p.Width,p.Height);
                     host.Measure(size);host.Arrange(new Rect(size));host.UpdateLayout();
@@ -126,9 +119,11 @@ namespace Laniakea {
                     output.Render(host);
                     if(name=="tray"||name=="tray-light"||name=="tray-restored"){
                         byte[] bg=new byte[4];
-                        output.CopyPixels(new Int32Rect(17,370,1,1),bg,4,0);
-                        int level=name=="tray-light"?0xF3:0x20;
-                        if(bg[0]!=level||bg[1]!=level||bg[2]!=level||bg[3]!=255)throw new Exception("Theme mismatch on "+name);
+                        output.CopyPixels(new Int32Rect(20,180,1,1),bg,4,0);
+                        bool light=name=="tray-light";
+                        byte r=light?(byte)0xF5:(byte)0x18,g=light?(byte)0xF5:(byte)0x18,b=light?(byte)0xF7:(byte)0x1B;
+                        if(bg[2]!=r||bg[1]!=g||bg[0]!=b||bg[3]!=255)
+                            throw new Exception($"Theme mismatch on {name}: got #{bg[2]:X2}{bg[1]:X2}{bg[0]:X2}");
                     }
                     var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(output));
                     using(var file=File.Create(Path.Combine(dest,name+".png")))enc.Save(file);
@@ -138,25 +133,19 @@ namespace Laniakea {
                 p.Navigate(1);capture("limits-light");
                 p.SetTheme(true,false);p.Navigate(0);capture("tray-restored");
                 p.SetTheme(false,true);capture("tray-contrast");p.SetTheme(true,false);
-                var env=new SetupInfo{Codex=true,Chrome=true,Extension=true,Registration="未注册本机连接"};
-                p.OpenSetup(env,true,false,false);capture("welcome");
+                var env=new SetupInfo{Codex=true,Agy=true,Chrome=true,Profile=false};
+                p.OpenSetup(env,true,false);capture("welcome");
                 p.SetTheme(false,false);capture("welcome-light");p.SetTheme(true,false);
                 p.CloudReady=p.CloudEnabled=()=>true;
                 p.CloudStatus=()=>"已连接 · 最近同步 15:30";
                 p.CloudLink=()=>"https://laniakea-0123456789ab.example.workers.dev/#"+new string('A',43);
-                p.OpenSetup(env,false,false,false);
-                p.Height=p.DesiredHeight;capture("settings");
-                p.OpenAdvanced();
-                p.Height=p.DesiredHeight;capture("advanced");
-                p.OpenCloud();p.Height=p.DesiredHeight;capture("pairing-test");
-                p.OpenSetup(env,false,false,false);
-                p.BrowserInstructions("请在扩展管理页核对版本号");p.Height=p.DesiredHeight;capture("browser");
+                p.OpenSetup(new SetupInfo{Codex=true,Agy=true,Chrome=true,Profile=true},false,false);capture("settings");
+                p.OpenCloud();capture("pairing-test");
                 p.EndSetup(false);p.UpdateView(snap,false,"","",snap.Due);
-                p.Height=p.DesiredHeight;
                 p.Navigate(1);capture("limits");p.Navigate(2);capture("more");
                 p.Switch(true);capture("chat");
                 p.SetTheme(false,false);capture("chat-light");p.SetTheme(true,false);
-                foreach(int id in new[]{4,5,6,7,8,9,10,11,12,13,14}){
+                foreach(int id in new[]{7,11}){
                     p.Navigate(id);capture("chat-"+id);
                 }
                 p.EnabledSources=Sources.Codex;p.Navigate(0);capture("codex-only");

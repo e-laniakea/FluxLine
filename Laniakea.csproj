@@ -9,8 +9,8 @@
   <Reference Include="System;System.Security;System.Core;System.Drawing;System.Windows.Forms;System.Xaml;System.Xml;System.Web.Extensions;WindowsBase;PresentationCore;PresentationFramework;UIAutomationClient;UIAutomationTypes"/>
   <Compile Include="*.cs;core\*.cs"/>
   <EmbeddedResource Include="assets\icon.ico"><LogicalName>icon.ico</LogicalName></EmbeddedResource>
-  <EmbeddedResource Include="browser\manifest.json;browser\worker.js;browser\read-page.js;browser\grant-page.js;browser\popup.html;browser\popup.css;browser\popup.js;browser\star20.png;browser\star64.png;browser\star128.png">
-    <LogicalName>browser.%(Filename)%(Extension)</LogicalName>
+  <EmbeddedResource Include="readers\read-page.js;readers\grant-page.js">
+    <LogicalName>readers.%(Filename)%(Extension)</LogicalName>
   </EmbeddedResource>
   <None Include="tests\*.cjs;app.manifest;assets\PackIcon.ps1;assets\star.png;tests\*.cs;README.md;package.json;build.cjs;tools\*;PRIVACY.md;先读我.txt"/>
 </ItemGroup>

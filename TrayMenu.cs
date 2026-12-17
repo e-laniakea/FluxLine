@@ -5,7 +5,6 @@ using System.Windows.Forms;
 
 namespace Laniakea {
     internal sealed class TrayMenu : ContextMenuStrip {
-
         internal ToolStripItem OpenItem {get;}
         internal ToolStripItem RefreshItem {get;}
         internal ToolStripItem PairItem {get;}
@@ -34,7 +33,6 @@ namespace Laniakea {
             base.OnItemAdded(e);
         }
         protected override void OnOpening(CancelEventArgs e){
-            // Reread on opening so a theme switch never requires restarting the tray app.
             ApplyTheme();
             base.OnOpening(e);
         }
@@ -53,12 +51,12 @@ namespace Laniakea {
             internal readonly Color Background,Ink;
             readonly Color line,hover,hoverInk,disabled;
             internal MenuRenderer(bool dark,bool highContrast){
-                Background=highContrast?SystemColors.Menu:dark?Color.FromArgb(43,43,43):Color.FromArgb(249,249,249);
-                Ink=highContrast?SystemColors.MenuText:dark?Color.FromArgb(244,244,244):Color.FromArgb(25,25,25);
-                hover=highContrast?SystemColors.Highlight:dark?Color.FromArgb(61,61,61):Color.FromArgb(229,229,229);
+                Background=highContrast?SystemColors.Menu:dark?Color.FromArgb(0x1E,0x1E,0x22):Color.FromArgb(0xFA,0xFA,0xFC);
+                Ink=highContrast?SystemColors.MenuText:dark?Color.FromArgb(0xF4,0xF4,0xF5):Color.FromArgb(0x18,0x18,0x1B);
+                hover=highContrast?SystemColors.Highlight:dark?Color.FromArgb(0x2E,0x2E,0x36):Color.FromArgb(0xEC,0xEC,0xF0);
                 hoverInk=highContrast?SystemColors.HighlightText:Ink;
-                line=highContrast?SystemColors.MenuText:dark?Color.FromArgb(73,73,73):Color.FromArgb(215,215,215);
-                disabled=highContrast?SystemColors.GrayText:dark?Color.FromArgb(175,175,175):Color.FromArgb(100,100,100);
+                line=highContrast?SystemColors.MenuText:dark?Color.FromArgb(0x33,0x33,0x3C):Color.FromArgb(0xDC,0xDC,0xE0);
+                disabled=highContrast?SystemColors.GrayText:dark?Color.FromArgb(0x71,0x71,0x7A):Color.FromArgb(0x71,0x71,0x7A);
             }
             protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e){
                 using(var brush=new SolidBrush(Background))e.Graphics.FillRectangle(brush,e.ToolStrip.ClientRectangle);
@@ -73,12 +71,9 @@ namespace Laniakea {
             }
             protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e){
                 e.TextColor=!e.Item.Enabled?disabled:e.Item.Selected?hoverInk:Ink;
-                // The dropdown's default text rectangle ignores extra item padding.
                 var bounds=e.TextRectangle;
                 bounds.Y=(e.Item.Height-bounds.Height)/2;
                 e.TextRectangle=bounds;
-                // This disabled row is a connection status, so keep it legible
-                // even when WinForms' default GrayText assumes a light menu.
                 if(!e.Item.Enabled)TextRenderer.DrawText(e.Graphics,e.Text,e.TextFont,bounds,disabled,e.TextFormat);
                 else base.OnRenderItemText(e);
             }

@@ -6,29 +6,46 @@ using System.Threading.Tasks;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
 namespace Laniakea {
-    internal sealed class TrialServices : IQuotaLink {
-        public Func<string,Task<string>> Control {get;set;}
-        public bool Connected {get;set;}
-        public bool HasGrants=>Connected;
-        public bool SilentTabs {get;set;}=true;
-        public long WindowSignal {get;set;}
-        public bool WindowAvailable {get;set;}=true;
-        public int Starts,Chats,Clis,Registrations;
-        public string Interrupt="";
+    internal sealed class TrialServices {
+        sealed class Session:IQuotaSession {
+            readonly TrialServices owner;
+            bool disposed;
+            internal Session(TrialServices owner){this.owner=owner;}
+            public Task<string> Exchange(string json,CancellationToken token){
+                if(disposed)throw new ObjectDisposedException("mock session");
+                return owner.Exchange(json,token);
+            }
+            public void Dispose(){
+                if(disposed)return;
+                disposed=true;
+                owner.Closes++;
+            }
+        }
+        public int Starts,Closes,Chats,Clis,Logins;
+        public string Interrupt="",GrantInterrupt="";
         public string Credits="300";
+        public string GrantCents="3521";
         public readonly List<string> Requests=new List<string>();
-        public bool SimulateSlowChat;
-        public bool BlockWeb;
+        public readonly List<LoginTarget> LoginTargets=new List<LoginTarget>();
+        public bool SimulateSlowChat,BlockWeb;
         public readonly TaskCompletionSource<bool> Supplement=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        public void Start(){Starts++;Connected=true;}
-        public void Dispose(){Connected=false;}
+        public IQuotaSession OpenSession(){Starts++;return new Session(this);}
         public async Task<string> Exchange(string json,CancellationToken token){
             var d=J.Parse(json);
             var page=J.Str(d,"page");Requests.Add(page);
             token.ThrowIfCancellationRequested();
             if(BlockWeb)await Task.Delay(10000,token);
-            if(page=="grants"){d["state"]="ok";d["rows"]=new D[0];}
-            else if(Interrupt!="")d["state"]=Interrupt;
+            if(page=="grants"){
+                if(GrantInterrupt!="")d["state"]=GrantInterrupt;
+                else{
+                    d["state"]="ok";
+                    if(int.TryParse(GrantCents,out int cents)&&cents>0)
+                        d["rows"]=new[]{new D{["issued"]="2026-01-01",["expires"]="2098-12-31",["cents"]=cents,["total"]=Math.Max(cents,5000)}};
+                    else d["rows"]=new D[0];
+                }
+                return J.Json(d);
+            }
+            if(Interrupt!="")d["state"]=Interrupt;
             else if(page=="gemini"||page=="notebook")d["lines"]=new[]{"Current usage","25% used","Weekly limit","10% used"};
             else if(page=="credits")d["lines"]=new[]{"AI credits",Credits};
             else if(page=="storage")d["lines"]=new[]{"1 GB of 15 GB used"};
@@ -43,10 +60,9 @@ namespace Laniakea {
             return J.Json(d);
         }
         internal TrayServices Create(long at)=>new TrayServices{
-            CreateLink=()=>this,RestoreFiles=()=>{},
-            CreateIndependent=()=>throw new InvalidOperationException("Unexpected independent browser in an offline test"),
-            Register=enable=>Registrations+=enable?1:-1,
-            Detect=()=>new SetupInfo{Codex=true,Chrome=true,Extension=true,Registration=Registrations>0?"":"未注册本机连接"},
+            Login=(target,quitting)=>{Logins++;LoginTargets.Add(target);return Task.CompletedTask;},
+            CreateSession=OpenSession,
+            Detect=()=>new SetupInfo{Codex=true,Agy=true,Chrome=true,Moved=false,Profile=true},
             Cli=token=>{
                 Clis++;return Task.FromResult(AgyUsage.Parse("Gemini Models\tWeekly Limit Remaining\t90%"));
             },
@@ -70,24 +86,18 @@ namespace Laniakea {
             var legacy=new D{["version"]=1,["sources"]=2,["paused"]=false};
             J.Write(path,legacy);
             preferences=new Preferences(dir);
-            if(preferences.Enabled!=Sources.Google||preferences.IntervalMinutes!=360||preferences.Independent)
-                throw new Exception("Legacy settings must not enable a new browser session");
-            foreach(var bad in new object[]{null,1,"true",new D()}){
-                J.Write(path,new D(legacy){["independent"]=bad});
-                if(new Preferences(dir).Independent)throw new Exception("Invalid independent login consent");
-            }
-            preferences.Save(Sources.Google,false,intervalMinutes:23,independent:true);
+            if(preferences.Enabled!=Sources.Google||preferences.IntervalMinutes!=360)
+                throw new Exception("Legacy settings must default interval cleanly");
+            J.Write(path,new D(legacy){["independent"]=true,["repository"]="owner/old"});
+            preferences=new Preferences(dir);
+            if(!preferences.Configured||preferences.Enabled!=Sources.Google||preferences.IntervalMinutes!=360)
+                throw new Exception("Legacy extra fields must not break loading");
+            preferences.Save(Sources.Google,false,intervalMinutes:23);
             preferences.Save(Sources.Google|Sources.Grants,false);
             preferences.Pause();
             preferences=new Preferences(dir);
-            if(!preferences.Independent||!preferences.Paused||preferences.IntervalMinutes!=23)
-                throw new Exception("Independent mode lost on pause or restart");
-            preferences.Save(Sources.Grants,false);
-            preferences.Save(Sources.Google,false);
-            if(new Preferences(dir).Independent)throw new Exception("Re-enabling Google must not restore independent consent");
-            preferences.Save(Sources.Google,false,independent:true);
-            preferences.Reset();
-            if(preferences.Independent||new Preferences(dir).Independent)throw new Exception("Independent consent survived reset");
+            if(!preferences.Paused||preferences.IntervalMinutes!=23)
+                throw new Exception("Interval lost on pause or restart");
             foreach(int value in new[]{5,19,1440}){
                 preferences.Save(Sources.Google,false,intervalMinutes:value);
                 preferences.Save(Sources.Google|Sources.Codex,false);
@@ -107,37 +117,24 @@ namespace Laniakea {
                 preferences.Save(choices,false);
                 var read=new Preferences(dir);
                 if(read.Enabled!=choices||!read.Configured||read.Paused)throw new Exception("Lost sources");
-                var automatic=choices.Automatic(true,false,10,1,1,1,true,1);
+                var automatic=choices.Automatic(true,false,10,1,1,1,1);
                 if(automatic!=choices)throw new Exception("An unselected service would run");
-                if(choices.Automatic(false,false,10,1,1,1,false,1).Any(Sources.Chrome)||choices.Automatic(true,true,10,1,1,1,true,1).Any(Sources.Chrome))
-                    throw new Exception("Browser must remain idle");
+                if(choices.Automatic(false,false,10,1,1,1,1).Any(Sources.Chrome)||choices.Automatic(true,true,10,1,1,1,1).Any(Sources.Chrome))
+                    throw new Exception("Headless browser must respect pause and readiness");
             }
-            if(Sources.All.Automatic(true,false,10,12,13,11,true,10)!=Sources.Grants||
-                Sources.All.Automatic(true,false,10,12,13,11,false,9)!=Sources.None||
-                Sources.All.Automatic(false,false,10,12,13,11,true,9)!=Sources.Grants)
-                throw new Exception("Billing must follow its own clock and the ordinary extension");
+            if(Sources.All.Automatic(true,false,10,12,13,11,10)!=Sources.Grants||
+                Sources.All.Automatic(true,false,10,12,13,11,11)!=Sources.None||
+                Sources.All.Automatic(false,false,10,12,13,11,10)!=Sources.None)
+                throw new Exception("Billing and web clocks must follow readiness");
             preferences.Pause();
             if(!new Preferences(dir).Paused)throw new Exception("Takeover forgotten after restart");
             File.WriteAllText(Path.Combine(dir,"settings.json"),"{\"version\":1,\"sources\":99,\"paused\":false}");
             if(new Preferences(dir).Configured)throw new Exception("Unknown sources accepted");
             File.WriteAllText(Path.Combine(dir,"settings.json"),"{bad");
             if(new Preferences(dir).Configured)throw new Exception("Broken preferences should show setup");
-            foreach(string repo in new[]{"foo","https://example.org/r","user/..","aa/b?x=y","user/repo.git","a/b/c","/repo","owner/repo@host"})
-                if(ReleaseChannel.Clean(repo)!="")throw new Exception("Invalid repository accepted");
-            preferences.Save(Sources.Google,true,"owner/sample");
-            if(ReleaseChannel.Page(new Preferences(dir).Repository)!="https://github.com/owner/sample/releases/latest")throw new Exception("Wrong channel");
-            string release=J.Json(new D{["tag_name"]="v3.7.0",["draft"]=false,["prerelease"]=false,["html_url"]="https://unrelated.invalid/"});
-            if(ReleaseChannel.Parse(release)!=new Version(3,7,0,0))throw new Exception("Release version");
-            foreach(string bad in new[]{"{}",release.Replace("false","true"),release.Replace("v3.7.0","v3.7.0-rc")}){
-                try{ReleaseChannel.Parse(bad);throw new Exception("Invalid or preview build accepted");}catch(InvalidDataException){}
-            }
-            var config=J.Parse(ChromeSetup.Config(@"C:\Demo Path\额度\Laniakea-Portable.exe"));
-            if(!ChromeSetup.Matches(config,@"C:\Demo Path\额度\Laniakea-Portable.exe")||ChromeSetup.Matches(config,@"C:\moved.exe")||
-                ChromeSetup.IsCaller(new[]{"chrome-extension://oooojiahdmejoikbcniiophhnpfhbdic/"})||!ChromeSetup.IsCaller(new[]{ChromeSetup.Origin})||
-                !ChromeSetup.ExtensionAvailable(ChromeSetup.ExtensionFolder))throw new Exception("Host compatibility, origin or path");
             preferences.Reset();
             if(new Preferences(dir).Configured)throw new Exception("Reset preferences");
-            Console.WriteLine("OK  16 consent combinations, independent opt-in, legacy & custom intervals, pause, reset, Chrome path, GitHub channel and version validation");
+            Console.WriteLine("OK  16 consent combinations, legacy compatibility, custom intervals, pause, and reset");
         }
     }
 }

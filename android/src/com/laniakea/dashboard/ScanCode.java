@@ -18,12 +18,9 @@ final class ScanCode {
     private byte[] luminance = new byte[0];
 
     static boolean accepts(String value) {
-        return Dashboard.valid(value) || (Cloud.valid(value) && WORKER.matcher(value).lookingAt());
+        return Cloud.valid(value) && WORKER.matcher(value).lookingAt();
     }
 
-    // Android YUV_420_888 plane 0 is 8-bit luminance. Allow row padding, including
-    // a shorter last row. Match the square, center-cropped camera preview.
-    // null = no code, empty string = unrelated QR, otherwise the exact pairing.
     String read(ByteBuffer y, int width, int height, int stride, int pixelStride) {
         int side = Math.min(width,height);
         if(y==null || side<64 || side>1920 || pixelStride!=1 || stride<width ||

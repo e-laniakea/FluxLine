@@ -5,25 +5,27 @@ namespace Laniakea {
     internal sealed partial class Tray {
         bool SigningIn;
 
-        // Both shortcuts acknowledge the click without holding the extension
-        // message open for the duration of the user's login.
-        internal void OpenIndependent(){_=SignInAsync(false);}
-        async Task SignInAsync(bool music){
-            if(SigningIn||changing||quitting||music&&(!Independent||QuotaProfile.Pending))return;
+        internal void OpenSignIn(LoginTarget target){_=SignInAsync(target);}
+        async Task SignInAsync(LoginTarget target){
+            if(SigningIn||changing||quitting||(target==LoginTarget.FlowMusic&&QuotaProfile.Pending))return;
             bool restore=window.IsVisible;
             bool closed=false;
-            StopSharing();SigningIn=true;
+            SigningIn=true;
             try{
                 if(restore)window.Hide();
                 Update();
-                if(webCancel!=null)await StopJobs(Sources.Google);
+                if(webCancel!=null||grantCancel!=null)await StopJobs(Sources.Chrome);
                 if(quitting)return;
-                await services.Login(music,()=>quitting);
+                await services.Login(target,()=>quitting);
                 if(quitting)return;
                 closed=true;
                 SigningIn=false;
-                await SetIndependent(true,settings.IntervalMinutes);
-                if(!quitting&&restore)Open();
+                var add=target==LoginTarget.OpenAI?Sources.Grants:Sources.Google;
+                await SaveSources(Enabled|add,false,settings.IntervalMinutes,deploy:true);
+                if(!quitting){
+                    Tick();
+                    if(restore)Open();
+                }
             }catch(Exception){
                 if(!quitting){
                     SigningIn=false;
@@ -39,15 +41,6 @@ namespace Laniakea {
             Open();
             if(window.Configuring)window.SetupMessage(message,true);
             else window.ShowNote(message);
-        }
-        async void UseBrowserAccount(){
-            if(!Independent||!CanChangeSettings())return;
-            try{
-                await SetIndependent(false,settings.IntervalMinutes);
-                if(!quitting)Open();
-            }catch(Exception){
-                if(!quitting)LoginFailure("未能切回日常浏览器，请检查本机目录权限。");
-            }
         }
     }
 }

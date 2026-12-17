@@ -18,11 +18,10 @@ namespace Laniakea {
 <meta name=""robots"" content=""noindex,nofollow,noarchive"">
 <meta http-equiv=""Content-Security-Policy"" content=""default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"">
 <title>额度看板 · Laniakea</title>";
-        const string LiveRefresh=@"<meta http-equiv=""refresh"" content=""60"">";
         const string Style=@"<style>
-:root{color-scheme:light dark;--bg:#f4f5f7;--card:#fff;--tile:#f3f5f7;--rail:#e5e8ed;--line:#e6e9ed;--ink:#161920;--sub:#596171;--sky:#006aa2;--mint:#00775e;--amber:#935508;--face:#987ae8;--fold:#582cc0}
+:root{color-scheme:light dark;--bg:#F5F5F7;--card:#FFFFFF;--tile:#F2F2F5;--rail:#E4E4E7;--line:#E5E5EA;--ink:#18181B;--sub:#52525B;--sky:#0284C7;--mint:#059669;--amber:#D97706;--face:#987ae8;--fold:#582cc0}
 @media(prefers-color-scheme:dark){
-:root{--bg:#141414;--card:#202020;--tile:#2d2d2d;--rail:#424242;--line:#393939;--ink:#f4f5f6;--sub:#b5b7bc;--sky:#66c6fa;--mint:#74dec1;--amber:#ffca79;--face:#f1f4ff;--fold:#8d5df6}}
+:root{--bg:#121215;--card:#1C1C20;--tile:#242429;--rail:#2E2E36;--line:#2C2C33;--ink:#F4F4F5;--sub:#A1A1AA;--sky:#38BDF8;--mint:#34D399;--amber:#FBBF24;--face:#f1f4ff;--fold:#8d5df6}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,'Segoe UI','PingFang SC','Microsoft YaHei UI',sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;overflow-wrap:anywhere}
 .wrap{max-width:1016px;margin:auto;padding:24px 22px 42px}
@@ -88,13 +87,13 @@ footer{text-align:center;margin-top:22px}
             return s.Append("</svg>").ToString();
         }
 
-        internal static string Render(Snapshot snap,Sources enabled,bool live){
+        internal static string Render(Snapshot snap,Sources enabled){
             if(snap==null)throw new ArgumentNullException(nameof(snap));
             var b=new StringBuilder(16384);
-            b.Append(Head).Append(live?LiveRefresh:"").Append(Style).Append(Star()).Append("Laniakea</h1>")
-             .Append(live?"<span class='mode live'>局域网 · 只读":"<span class='mode'>离线快照")
-             .Append("</span></header><div class='meta line'><span>额度看板</span><span>")
-             .Append(live?"页面更新 ":"导出于 ").Append(E(Snapshot.Local(snap.Now,"yyyy/MM/dd HH:mm")))
+            b.Append(Head).Append(Style).Append(Star()).Append("Laniakea</h1>")
+             .Append("<span class='mode'>云端快照")
+             .Append("</span></header><div class='meta line'><span>额度看板</span><span>更新于 ")
+             .Append(E(Snapshot.Local(snap.Now,"yyyy/MM/dd HH:mm")))
              .Append("</span></div>");
             bool left=enabled.Any(Sources.GoogleTab),right=enabled.Any(Sources.ChatTab);
             b.Append(left&&right?"<main class='dual'>":"<main class='single'>");
@@ -112,8 +111,7 @@ footer{text-align:center;margin-top:22px}
                 b.Append("</section>");
             }
             if(!left&&!right)b.Append("<article><h2>未启用额度来源</h2><div class='empty'>请在电脑端选择要查询的服务。</div></article>");
-            b.Append("</main><footer>").Append(live?"每分钟同步一次看板":"仅包含导出时的读数")
-             .Append(" · 时间以电脑为准</footer></div></body></html>");
+            b.Append("</main><footer>云端保存的最近读数 · 时间以电脑为准</footer></div></body></html>");
             return b.ToString();
         }
 
@@ -207,10 +205,7 @@ footer{text-align:center;margin-top:22px}
             WebAmount(b,s,"credits","Google AI 点数",true);
             b.Append("</div>");
             WebAmount(b,s,"storage","Google One");
-            Expand(b,"图片与视频","今日剩余");
-            WebAmount(b,s,"images","Nano Banana");
-            WebAmount(b,s,"videos","Veo");
-            b.Append("</details></article>");
+            b.Append("</article>");
         }
         static void Antigravity(StringBuilder b,Snapshot s){
             var d=J.Obj(s.Raw,"agy");

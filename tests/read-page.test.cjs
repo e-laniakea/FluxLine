@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {join} = require('node:path');
 const {Script} = require('node:vm');
-const src = readFileSync(join(__dirname, '../browser/read-page.js'), 'utf8');
+const src = readFileSync(join(__dirname, '../readers/read-page.js'), 'utf8');
 const reader = new Script(src + '\nreadQuotaPage(pageId,salt)', {filename:'read-page.js'});
 const urls = {
   gemini:'https://gemini.google.com/usage',

@@ -1,7 +1,5 @@
 using System;
-using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using Microsoft.Win32;
 
 namespace Laniakea {
@@ -53,42 +51,7 @@ namespace Laniakea {
         }
     }
 
-    internal sealed class LocalRelease {
+    internal static class LocalRelease {
         internal static readonly Version Current=typeof(LocalRelease).Assembly.GetName().Version;
-        internal static string Location=>AppDomain.CurrentDomain.BaseDirectory;
-        internal Version Number;
-        internal string Folder;
-        static bool Regular(FileSystemInfo item)=>item.Exists&&(item.Attributes&FileAttributes.ReparsePoint)==0;
-        static bool ReadFolderVersion(string name,out Version version){
-            version=null;
-            const string prefix="Laniakea-",suffix="-Portable-win-x64";
-            if(!name.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))return false;
-            string text=name.Substring(prefix.Length);
-            if(text.EndsWith(suffix,StringComparison.OrdinalIgnoreCase))text=text.Substring(0,text.Length-suffix.Length);
-            return Version.TryParse(text,out version);
-        }
-
-        // Read version metadata only. Never execute an installer or a discovered binary.
-        internal static LocalRelease FindNewer(string location,Version current) {
-            var dir=new DirectoryInfo(location);
-            var parent=dir.Parent;
-            if(dir.Name.Equals("dist",StringComparison.OrdinalIgnoreCase)&&parent!=null&&
-                ReadFolderVersion(parent.Name,out _)&&parent.Parent!=null)
-                dir=parent.Parent;
-            else if(parent!=null&&ReadFolderVersion(dir.Name,out _))dir=parent;
-            var best=new LocalRelease{Number=current};
-            foreach(var project in dir.EnumerateDirectories("Laniakea-*").Take(128)){
-                if(!ReadFolderVersion(project.Name,out var named)||!Regular(project))continue;
-                var folder=File.Exists(Path.Combine(project.FullName,"Laniakea-Portable.exe"))?project:
-                    new DirectoryInfo(Path.Combine(project.FullName,"dist"));
-                var file=new FileInfo(Path.Combine(folder.FullName,"Laniakea-Portable.exe"));
-                if(!Regular(folder)||!Regular(file)||file.Length>=50000000)continue;
-                var info=FileVersionInfo.GetVersionInfo(file.FullName);
-                if(info.ProductName!="Laniakea"||!Version.TryParse(info.FileVersion,out var v)||
-                   named.Major!=v.Major||named.Minor!=v.Minor||(named.Build>=0&&named.Build!=v.Build)||v<=best.Number)continue;
-                best.Number=v;best.Folder=folder.FullName;
-            }
-            return best.Folder==null?null:best;
-        }
     }
 }

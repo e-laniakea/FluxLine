@@ -45,7 +45,7 @@ namespace Laniakea {
                     CloudNote("正在连接云端");
                     refill=true;
                 }
-                if(cloudPaused)window.OpenAdvanced();else window.OpenCloud();
+                window.OpenCloud();
             }catch{window.SetupMessage("无法保存云同步设置。",true);}
         }
         void ClearCloud(bool pause){
@@ -66,14 +66,12 @@ namespace Laniakea {
             cloudChanged=Snapshot.Clock;
         }
         void StartRemoteQueries(Sources requested=Sources.All){
-            // A remote request can only read the already enabled, unpaused sources.
-            // In particular it cannot act like the desktop's toggle-to-cancel button.
             if(changing||quitting||SigningIn||!settings.Configured)return;
             var selected=Enabled&requested;
             if(selected.Any(Sources.Codex)&&chatCancel==null){retriedStats=false;StartChat();}
             if(selected.Any(Sources.Agy)&&cliCancel==null)StartCli();
             if(!settings.Paused){
-                if(selected.Any(Sources.Grants)&&!BillingBusy&&GrantReady)StartGrants(false);
+                if(selected.Any(Sources.Grants)&&!BillingBusy&&CanReadPages)StartGrants(false);
                 if(selected.Any(Sources.Google)&&webCancel==null&&CanReadPages)StartWeb("common",false);
             }
         }
@@ -81,8 +79,6 @@ namespace Laniakea {
             if(cloud==null||cloudSending||quitting||changing||SigningIn)return;
             long now=Snapshot.Clock;
             if(!cloudClearing&&(cloudPaused||!settings.Configured||Enabled==Sources.None))return;
-            // After a source/account change the old encrypted board has to be erased.
-            // Rebuild only missing enabled readings, without waiting a full interval.
             if(refill&&!cloudClearing&&!cloudPaused){
                 refill=false;
                 StartRemoteQueries(Enabled&~cloudFresh);
@@ -110,10 +106,8 @@ namespace Laniakea {
                 if(!clear){
                     msg["busy"]=busy;
                     if(fresh!=Sources.None){
-                        // Use the same allowlist as the local share, never the raw cache.
-                        var snapshot=new Snapshot(store.Dashboard(visible&Enabled,!Connected&&!Independent),now,cliNotice!="",settings.WebInterval);
-                        var html=SharePage.Render(snapshot,Enabled,false).Replace("离线快照","云端快照")
-                            .Replace("导出于 ","采集于 ").Replace("仅包含导出时的读数","云端保存的最近读数");
+                        var snapshot=new Snapshot(store.Dashboard(visible&Enabled,false),now,cliNotice!="",settings.WebInterval);
+                        var html=SharePage.Render(snapshot,Enabled);
                         msg["blob"]=cloud.Seal(html);
                     }
                     if(finish>0){

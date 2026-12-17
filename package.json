@@ -1,7 +1,7 @@
 {
   "name": "laniakea-tray",
   "private": true,
-  "version": "3.6.11",
+  "version": "3.6.12",
   "scripts": {
     "test": "node build.cjs --test",
     "pack:exe": "node build.cjs",

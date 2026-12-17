@@ -1,87 +1,60 @@
-# Laniakea 3.6.11
+# Laniakea 3.6.12
 
-Windows 托盘自动刷新已启用的额度。手机通过 5G 或 Wi-Fi 查看加密快照，电脑在线时可远程重新查询，关机后保留最近的读数和更新时间。可单独使用本地版。
+精炼高效的 Windows 托盘与云端 AI 额度看板。自动静默刷新已启用的 Google 网页、OpenAI Platform API 赠金、Codex 与 Antigravity 额度；手机通过 Cloudflare 加密同步查看快照，电脑在线时可远程触发刷新。
 
-单击托盘图标查看额度。右键菜单提供「打开看板」「立即刷新」「手机配对」「设置」「退出」。看板右上角即可进入设置并调整数据来源和刷新间隔。已配对的手机打开后直接同步，电脑端收起窗口也会继续查询。局域网共享默认关闭，云端配对不需要开启它。
+单击托盘图标查看看板；右键菜单提供「打开看板」「立即刷新」「手机配对」「设置」「退出」。看板右上角「⚙」一键进入设置。
 
-## 3.6.11 更新
+![Google 深色看板](docs/tray.png) ![ChatGPT 深色看板](docs/chat.png)
 
-- 看板顶栏新增设置按钮（⚙），并移除每页底部的「开机启动 / 检查更新 / 退出」底栏，释放垂直空间并把低频设置统一收进设置页。
-- 桌面设置页新增「数据来源」开关和「自动刷新」间隔步进器（15 分钟至 24 小时），不依赖 Chrome 扩展也能切换来源和调整刷新周期。
-- 清理 ChatGPT 主看板：移除永远无数据的「深度研究 / 文件库」硬编码占位行（移入「更多资源 → 功能与规则」），改为直接显示 5 小时与每周剩余进度条、计划任务启用/暂停数量和重置时间；两个平台统一为「剩余」百分比与 `MM/dd HH:mm` 时间口径。
-- 重构设置页结构：首页和高级设置不再占用底部双按钮，高级设置按「账号 / 共享与扩展 / 危险操作」分组并将危险操作以警示色区分。
-- 优化欢迎页为带实时状态的就绪清单，Chrome 扩展安装页改为三步卡片并内置操作按钮。
-- 统一托盘、桌面与扩展文案（统一称呼「自动刷新」「Chrome 扩展」「托盘图标」），托盘右键菜单新增默认项「打开看板」，Android 断开配对增加二次确认弹窗。
-- Google One 超过 1,024 GB 时自动换算为 TB 显示；手机及共享页仅在单项过期或时间差超过 10 分钟时才单独显示项级时间。
+## 3.6.12 更新
+
+- **纯无头隔离浏览器抓取（零扩展、零原生宿主）**：彻底移除 Chrome 扩展与 Native Messaging。Google 网页（12 项）与 OpenAI Platform API 赠金均在专用隔离资料目录 `%LOCALAPPDATA%\Laniakea\3.6\LaniakeaQuotaProfile` 中通过受信任的官方 Chrome `--headless=new` 短生命周期管道顺序采集；单窗口即可完成 Google 与 OpenAI 登录。
+- **极简云端同步**：保留 Cloudflare Worker + SQLite Durable Object 与 Android 端扫码配对，移除局域网 HTTP 共享、离线 HTML 导出与多套局域网配置分支，手机端即配即用。
+- **现代自适应 WPF 视觉重构**：
+  - 统一深/浅色板（`#18181B`/`#222226` 与 `#F5F5F7`/`#FFFFFF`），动态贴合内容高度，配合 6px 极细主题滚动条，常规视图一屏完整展示。
+  - 48px 单行顶栏：分段式 `Google / ChatGPT` 切换胶囊 + 刷新 + 8 齿设置按钮；双进度条紧凑卡片、2×2 余额网格与相对重置时间。
+  - 单层分组设置页：移除「高级设置」二级页，开关胶囊（Toggle Pill）与分段式刷新间隔选择器（`1h / 3h / 6h / 12h / 24h`）点选即保存，支持「恢复」与清空确认。
+- **精简无用分支**：移除 MSI 安装脚本、本地目录更新扫描，以及 ChatGPT 看板中的无数据占位空壳页，精简为 5 小时/每周额度、额外点数、可用重置券、计划任务（直达官网）、API 赠金与 14 天 Token 用量统计。
 
 ## 个人云同步快速开始
 
-1. 从发布页下载 `Laniakea-3.6.11-Cloud-win-x64.zip` 并完整解压。已在这台电脑部署过的用户可直接运行新版 EXE。首次部署需要联网和自己的 Cloudflare 账号。脚本优先使用已有的 Node.js x64 22.19 以上和 npm，缺少时自动下载并校验官方 Node.js 24 便携版。无需管理员权限，也不修改系统 PATH。
-2. 双击 `开始部署.cmd`，在官方浏览器页面完成 Cloudflare 授权，按提示首次启用 workers.dev 子域。脚本使用你自己的 Worker 和 SQLite Durable Object。无需打开路由器端口、购买域名或开通付费计划。
-3. 选择本机额度来源。右键托盘图标 → 手机配对（或在看板设置中进入）。打开 Android 版的「扫码配对」，首次允许使用相机，扫描自己电脑显示的二维码。已配对的用户升级后无需重扫。使用系统相机扫码会打开网页。请勿把这条链接或二维码贴到公开页面。
-4. 电脑每约 15 秒向云端报到。点击手机刷新只会对已启用且未暂停的可用来源发起查询。查询中显示上次读数，完成后自动更新。短时间重复点击会合并或受限。电脑断电或休眠约 50 秒后标为离线，离线请求不排队。
-5. 退出程序后，云端保留最后一份加密快照。选择「设置 → 高级设置 → 停止同步并清空云端快照」并确认会在联网后清空快照并暂停同步。恢复后原链接继续有效。需要撤销所有旧链接时用部署脚本的 `-Rotate` 选项，见[部署指南](GitHub-部署.md)。
+1. 从发布页下载 `Laniakea-3.6.12-Cloud-win-x64.zip` 并完整解压。已在这台电脑部署过的用户可直接运行新版 `Laniakea-Portable.exe`。
+2. 首次部署双击 `开始部署.cmd`，在官方浏览器页面完成 Cloudflare 授权并启用 `workers.dev` 子域。缺少合格 Node.js / npm 时，脚本会自动下载并按 SHA-256 校验官方便携版。
+3. 右键托盘图标 → **手机配对**（或在看板右上角「⚙」设置页进入）。打开 Android 3.6.12 客户端点「扫码配对」扫描二维码，也可直接使用系统相机在浏览器查看。请勿公开二维码或配对链接。
+4. 电脑每约 15 秒向云端同步状态，手机可远程请求立即刷新。在「设置 → 手机配对 → 停止同步并清空云端快照」可停用同步并删除服务端可读快照；若需作废旧链接，使用 `.\tools\Quick-Deploy.ps1 -Rotate`，见[部署指南](GitHub-部署.md)。
 
-远程查看需手机能访问自己的 workers.dev 域名。Android 云模式在前台平时约 30 秒同步一次，请求进行中约 9 秒检查一次。页面同步只读电脑已查询的结果，不会让平台每次都重新计量。手机端无法代替电脑完成平台登录。
+自托管架构适配 [Cloudflare Workers Free](https://developers.cloudflare.com/workers/platform/pricing/) 与 [SQLite Durable Objects Free](https://developers.cloudflare.com/durable-objects/platform/pricing/)，请留意账户免费配额。
 
-自托管配置适配 [Cloudflare Workers Free](https://developers.cloudflare.com/workers/platform/pricing/) 和 [SQLite Durable Objects Free](https://developers.cloudflare.com/durable-objects/platform/pricing/)。15 秒一次心跳约为每日 5,760 次，访问、测试、同步还会产生额外请求。服务限额按自己的账户计算，共用账户请核对其他 Worker 的用量。
+## 首次使用与升级
 
-## 首次使用和升级
+1. 右键托盘图标退出旧版，运行 `Laniakea-3.6.12-win-x64.exe`（或便携包内的 `Laniakea-Portable.exe`）。需要开机自启请在「⚙ 设置 → 开机静默启动」开启；如曾使用 3.5 版，请关闭旧版自启。
+2. 首次启动打开欢迎页：自动检测本机 Codex、Antigravity 与 Chrome 登录资料；可直接点「只看 Codex」，或在首页 / 设置页点击登录 Google（以及可选的 Flow Music、OpenAI Platform）。
+3. 在「⚙ 设置」打开或关闭四个来源并选择刷新间隔（默认 `6h`，允许通过配置文件使用 5 至 1440 分钟）。关闭来源后即刻停止其任务并清除对应读数。
 
-1. 右键托盘图标退出旧版，双击 Windows x64 免安装版 `Laniakea-3.6.11-win-x64.exe`，保持托盘运行。如需登录 Windows 后自动运行，在看板右上角「设置」中勾选「开机启动」（检查更新也在设置页内）。如果之前开启过 3.5 版自启，请在旧版取消勾选，避免两个版本同时运行。3.6 系列沿用之前的来源、间隔与暂停状态。**以前勾选过 OpenAI API 赠金的用户，升级后该项也会定时查询。** 不需要时可在设置或扩展中取消勾选。
-2. EXE 已内嵌扩展。打开看板右上角「设置 → 高级设置 → Chrome 扩展安装说明」，按步骤复制目录。打开 `chrome://extensions/`，开启开发者模式，点「加载已解压的扩展程序」，选择该目录。若已加载同一目录，点「重新加载」。只看 Codex 可以直接在桌面端开始。
-3. 在看板「设置 → 数据来源」（或 Chrome 扩展的「数据来源」）中选择要查询的来源并调整刷新间隔，默认每 6 小时，允许 5 至 1440 分钟。只有已启用的来源参与自动刷新，关闭来源会清除其读数。
-4. Google 可沿用日常 Chrome 的登录状态。要独立登录，点扩展的「登录与换号」或桌面「设置 → 登录与换号」，在专用 Chrome 窗口完成 Google 登录后关闭窗口，看板会自动刷新。多账号时使用专用窗口的默认账号。桌面「设置 → 高级设置」中可单独「登录 Flow Music」或「改用日常浏览器的账号」。切回日常浏览器会保留专用会话。
-
-[首次使用与移除](先读我.txt) · [本地数据与共享说明](PRIVACY.md) · [Android 使用说明](android/README.md)
+[首次使用与移除](先读我.txt) · [本地数据与隐私说明](PRIVACY.md) · [Android 使用说明](android/README.md)
 
 ## 自动查询范围
 
 | 来源 | 需要什么 | 自动查询内容 |
 | --- | --- | --- |
-| Google 网页 | 正式版 Chrome，使用专用登录或日常浏览器扩展 | 每轮查 12 项，包含下列 5 项 AI Studio 详情 |
-| OpenAI API 赠金 | 单独勾选「API 赠金」，日常 Chrome 普通窗口和本版扩展在线，登录 OpenAI Platform 并有当前组织的账单查看权限 | 查询组织赠金金额、日期及状态。它与 Codex 点数、Google API 赠金分别统计。即使 Google 已用专用登录，这一项仍需日常 Chrome |
-| Codex | 用 ChatGPT 身份登录官方桌面端，使用本机 `OpenAI\Codex\bin` 下受信任的签名程序 | 先显示主额度，再补充点数、使用统计和任务数量。额度重置时也会检查，可选统计缺失时补查一次 |
-| Antigravity | 本机 `agy\bin` 下的签名 CLI，需登录且支持 `agy usage`，版本至少 1.5.22 | 查询模型组、周期、剩余额度和重置时间 |
-
-Google 首页包含 Gemini、NotebookLM、Google AI 点数、Google One 存储、Flow、Flow Music 和 Colab。AI Studio 同轮采集近 28 天项目请求数、模型速率限制、Google API 赠金、AI Studio 用量和 AI Studio Build 用量。查看详情时无需再逐项发起查询。项目峰值和上限不能当作今日余量。网站没有返回的数值会保留缺失状态，套餐说明单独展示。
-
-### 等待、重试和暂停
-
-- 收起面板后仍会查询。已启用依赖日常浏览器的来源时，程序会在扩展断开后定期检查本地连接配置并尝试修复。暂停网页刷新后不会自动恢复。移除来源或更换账号时，云端先清空旧快照，再自动补查保留的来源。专用 Google 模式可以关闭日常 Chrome。依赖扩展的来源需要日常 Chrome 普通窗口，窗口关闭或扩展断开时等待，恢复后自动补查到期项目并重新核对组织赠金。
-- Google 页面逐项查询，网络错误、超时、NotebookLM 用量或 AI Studio 账单摘要迟迟未出现时，本轮末尾补查该页一次。某项可选服务未登录不影响其他项目。整轮因临时故障中断、客户端或赠金查询遇到可重试的网络错误时，通常在 15 分钟内重试，设置的间隔更短时按较短间隔处理。
-- 登录失效或权限不足需在官网处理。核心 Google 页面要求登录、账号冲突、接管或关闭查询标签可能暂停网页查询。先处理提示，再从看板设置或扩展恢复自动刷新。主动暂停会跨启动保留。网页暂停开关同时影响 Google 和 OpenAI 赠金，已启用的本地客户端仍按计划运行。
-- 冷启动隐藏未经核对的缓存。只有能确认同一身份的暂时网络故障才可能显示带原始时间的旧值。看板无法实时发现外部换号，显示名也不能证明身份。换号后请核对读数时间，项目、组织和账单以官网为准。
-
-## 可选的局域网共享与离线查看
-
-1. 保持 Windows 电脑开机、联网、未休眠，托盘保持运行。让其他设备接入同一可信私人局域网的同一 IPv4 子网。打开「设置 → 高级设置 → 局域网共享 → 开启局域网共享」。多张网卡时先用「切换网络」选对连接。
-2. iPhone 或 Android 用相机扫码后在浏览器打开。Mac 和 Linux 用浏览器打开「复制查看链接」得到的完整网址。其他设备无需再次登录。Android 8.0 及以上还可安装 `Laniakea-3.6.11-Android.apk`，点「扫码配对」扫描电脑的局域网二维码。未授权相机时仍可粘贴完整链接并点「连接看板」。
-3. 在线网页和前台 Android 应用每 60 秒读取一次电脑上的现有看板，**不会让电脑每分钟重新查官网**。请以各项读数时间为准。Android 退到后台便停止同步，回到前台立即读取。
-4. 用完点「停止共享」或退出托盘，原链接随即失效。Android 点「断开」清除保存的网址。若不便联网，点「导出离线网页」，把 HTML 文件传到自己的设备，用浏览器或 Android 应用中的「打开本地 HTML 快照」查看。快照只保留导出时的数据。
-
-**局域网共享默认关闭，程序不会修改防火墙。** 共享使用 HTTP 明文传输，同网段持有链接的设备可查看已启用来源的额度。请勿公开网址、二维码或截图，也不要将端口映射到公网。若无法连接，请检查电脑是否休眠、两端是否在同一子网、路由器是否隔离设备，以及防火墙是否允许该程序在私人网络接收连接。可直接改用离线网页。
-
-## 版本隔离
-
-3.6 不导入 3.5 的缓存。两个系列的用户目录、单实例事件、管道、开机启动项、扩展 ID 和原生主机分开。3.6 的安装版与便携版共用设置，切换副本前先退出当前托盘程序，再核对扩展目录和自启。建议不要同时运行两个系列的自动刷新。
+| Google 网页 | 正式版 Google Chrome，并在专用登录窗口登录 Google | 每轮 12 项：Gemini、NotebookLM、Google AI 点数、Google One、Flow、Flow Music、Colab，及 AI Studio 项目请求数/限额/赠金/用量等 5 项 |
+| OpenAI API 赠金 | 已安装正式版 Chrome，在同一专用登录窗口登录 OpenAI Platform 并有组织账单权限 | 组织剩余赠金、已用/发放总额、到期日与权限状态，与 Codex、Google 赠金独立展示 |
+| Codex | 登录 ChatGPT 的官方 Windows 桌面端（验证 `OpenAI\Codex\bin` 数字签名） | 先展示主额度（5 小时/每周），再补充额外点数、重置券、计划任务计数与 14 天 Token 用量 |
+| Antigravity | 验证通过的官方 CLI（`agy usage`） | 各模型组（Gemini、Claude / GPT）5 小时与每周剩余百分比 |
 
 ## 开发与验证
 
-在 Windows x64 上安装 .NET Framework 4.8、Visual Studio 2022 C# 工具链和 Node.js 20+。在项目根目录执行以下命令。
+在 Windows x64 上安装 .NET Framework 4.8、Visual Studio 2022 C# 工具链（或 Build Tools）与 Node.js 22+：
 
 ```powershell
 npm.cmd test
 npm.cmd run test:setup
 npm.cmd run test:window
-npm.cmd run pack:exe
+node cloud/test-protocol.mjs
 npm.cmd run pack:release
 npm.cmd run test:release
+.\tools\Quick-Deploy.ps1 -PackageOnly
 ```
 
-- 默认测试离线运行，覆盖模拟 DOM、后台标签保护、账号隔离、网络重试、用量解析、消息回环、设置/升级策略和深浅色截图。`test:setup` 和 `test:window` 在交互式桌面短暂打开测试托盘窗口，模拟所有查询与注册，检测首次向导、自动调度、主结果先行、接管暂停、清空和键盘操作。性能读数是模拟数据下从处理事件到 WPF 布局的时长，不包括网络或实际屏幕绘制。
-- 显式加 `--cache`、`--chat-live`、`--task-live` 或 `--agy-live` 的测试会接触本机读数，勿分发相关截图。普通构建与打包不加这些参数。编译脚本只使用仓库的顶层及 core 源文件创建看板，测试与安装入口独立。也可使用 `Laniakea.csproj` 单独构建桌面程序。
-- `npm.cmd run pack:release` 生成内嵌扩展的 Windows 免安装 EXE。`npm.cmd run test:release` 复核文件与当前构建一致并运行内嵌资源自检。文件在 `release` 目录，若发现同名文件内容不同，会拒绝覆盖。
-- 测试在独立目录中模拟浏览器和额度。桌面会核对扩展是否支持仅使用已有普通窗口，旧扩展可以读取设置，但不能触发网页查询。发行物不包含用户设置和账号数据。
-- Android 包单独构建。准备好 JDK 11、Android SDK 34 和 Build Tools 34，首次需联网获取并校验 ZXing Core 扫码库。运行 `.\android\build.ps1 -RunTests`。本地输出为 `android/dist/Laniakea-Android.apk`，发布文件名为 `Laniakea-3.6.11-Android.apk`。详见 [Android 构建说明](android/README.md)。
-- 正式分发前需另行核对第三方服务条款、隐私披露、许可及代码签名。尚未提交扩展商店。若扩展 ID 变化，需同步调整允许的来源和测试。
+- 默认测试离线运行：使用合成 DOM/响应、模拟 `IQuotaSession` 与桌面窗口验证，输出预览截图至 `dist/checks/`，不访问真实账号或生产云端。
+- Android 构建与验证（需 JDK 11、Android SDK 34、Build Tools 34）：运行 `.\android\build.ps1 -RunTests`，输出 `android/dist/Laniakea-Android.apk`（发布名 `Laniakea-3.6.12-Android.apk`），详见 [Android 说明](android/README.md)。

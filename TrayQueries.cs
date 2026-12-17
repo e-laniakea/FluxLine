@@ -7,14 +7,16 @@ using D=System.Collections.Generic.Dictionary<string,object>;
 namespace Laniakea {
     internal sealed partial class Tray {
         long chatDue,cliDue,webDue,lastWebAt,grantDue,lastGrantAt;
-        bool GrantReady=>PluginReady&&browser.HasGrants;
+        readonly SemaphoreSlim browserLock=new SemaphoreSlim(1,1);
+        bool CanReadPages=>!SigningIn&&!QuotaProfile.Pending;
         long RetryPeriod=>Math.Min(900000L,settings.WebInterval);
-        long NextGrantAt=>GrantReady&&Enabled.Any(Sources.Grants)&&!settings.Paused&&grantDue!=long.MaxValue?grantDue:0;
+        long NextGrantAt=>CanReadPages&&Enabled.Any(Sources.Grants)&&!settings.Paused&&grantDue!=long.MaxValue?grantDue:0;
         long NextWebAt=>CanReadPages&&Enabled.Any(Sources.Google)&&!settings.Paused&&webDue!=long.MaxValue?webDue:0;
         bool retriedStats;
         CancellationTokenSource chatCancel,cliCancel,webCancel,grantCancel;
         Task chatTask,cliTask,webTask,grantTask;
         string progress="",notice="",chatNotice="",grantNotice="",details="",cliNotice="";
+        const string LoginRequired="登录已过期 · 请到设置里重新登录";
         bool BillingBusy=>grantCancel!=null;
         bool GoogleBusy=>cliCancel!=null||webCancel!=null;
         bool Busy=>chatCancel!=null||GoogleBusy||BillingBusy;
@@ -28,7 +30,7 @@ namespace Laniakea {
             return Task.WhenAll(jobs);
         }
         void PauseWeb(){
-            waitingForWindow=false;progress="";
+            progress="";
             webDue=long.MaxValue;
             try{settings.Pause();}catch{window.ShowNote("暂停仅本次有效，设置无法保存");}
         }
@@ -39,9 +41,11 @@ namespace Laniakea {
         }
         void RefreshChat(){
             if(changing||quitting||!Enabled.Any(Sources.ChatTab))return;
-            if(chatCancel!=null){chatCancel.Cancel();return;}
+            if(chatCancel!=null||BillingBusy){
+                chatCancel?.Cancel();grantCancel?.Cancel();return;
+            }
             if(Enabled.Any(Sources.Codex)){retriedStats=false;StartChat();}
-            if(Enabled.Any(Sources.Grants)&&!BillingBusy)StartGrants(true);
+            if(Enabled.Any(Sources.Grants))StartGrants(true);
         }
         void StartChat(){
             if(chatCancel!=null||!Enabled.Any(Sources.Codex))return;
@@ -52,8 +56,6 @@ namespace Laniakea {
             string owner="";long at=0;
             chatNotice="";visible&=~Sources.Codex;Update();
             void Publish(D raw){
-                // The process reader is not a WPF thread. Do not wait for optional
-                // requests, child shutdown, or a disk flush before painting.
                 if(token.IsCancellationRequested)return;
                 var result=ChatUsage.Parse(raw,Snapshot.Clock);
                 dispatcher.BeginInvoke(new Action(()=>{
@@ -125,106 +127,82 @@ namespace Laniakea {
         }
         void StartGrants(bool manual){
             if(changing||quitting||BillingBusy||!Enabled.Any(Sources.Grants)||(!manual&&settings.Paused))return;
-            if(!GrantReady){
-                if(manual){
-                    grantDue=Snapshot.Clock;
-                    grantNotice="";
-                    PreparePlugin();
-                    Update();
-                }
-                return;
+            if(SigningIn){if(manual)window.ShowNote("请先完成登录");return;}
+            if(QuotaProfile.Pending){
+                if(!settings.Paused)PauseWeb();
+                grantNotice="登录未完成 · 请到设置里重新登录";Update();return;
+            }
+            if(manual&&settings.Paused){
+                try{settings.Save(Enabled,false);if(Enabled.Any(Sources.Google)&&webCancel==null)webDue=Snapshot.Clock;}
+                catch{window.ShowNote("无法恢复自动刷新");return;}
             }
             grantDue=long.MaxValue;
             grantCancel=new CancellationTokenSource();
-            grantTask=QueryGrants(grantCancel,browser);
+            grantTask=QueryGrants(grantCancel);
         }
         void StartWeb(string group,bool manual){
             if(!Enabled.Any(Sources.Google))return;
             if(!manual&&settings.Paused)return;
             if(webCancel!=null){if(manual)window.ShowNote("请先停止当前网页查询");return;}
             if(SigningIn){if(manual)window.ShowNote("请先完成登录");return;}
-            if(Independent&&QuotaProfile.Pending){
+            if(QuotaProfile.Pending){
                 if(!settings.Paused)PauseWeb();
                 notice=LoginRequired;Update();return;
             }
-            ObserveBrowser();
             if(manual&&settings.Paused&&group=="common"){
-                try{settings.Save(Enabled,false);if(Enabled.Any(Sources.Grants)&&!BillingBusy)grantDue=Snapshot.Clock;}catch{window.ShowNote("无法恢复自动刷新");return;}
+                try{settings.Save(Enabled,false);if(Enabled.Any(Sources.Grants)&&!BillingBusy)grantDue=Snapshot.Clock;}
+                catch{window.ShowNote("无法恢复自动刷新");return;}
             }
-            if(!CanReadPages){
-                if(manual){
-                    PreparePlugin();
-                    if(group!="common")window.ShowNote("暂无可用窗口，请稍后再查");
-                    else{
-                        // Coalesce repeated clicks into one common batch. Never
-                        // launch a visible window or queue duplicate requests.
-                        webDue=Snapshot.Clock;waitingForWindow=true;
-                        progress=notice=details="";
-                    }
-                    Update();
-                }
-                return;
-            }
-            if(group=="common")waitingForWindow=false;
             webCancel=new CancellationTokenSource();window.ActiveGroup=group;
             webTask=QueryPages(webCancel,group);
         }
-        async Task<BrowserMeter.Report> CollectPages(CancellationTokenSource job,string group,bool separate,bool keepHistory){
-            // One isolated browser per batch. Never fall back to the user's
-            // ordinary browser on an error, timeout, or sign-in challenge.
+        async Task<BrowserMeter.Report> CollectPages(CancellationTokenSource job,string group,bool keepHistory){
             var token=job.Token;
-            using(var session=separate?services.CreateIndependent():null){
-                Func<string,CancellationToken,Task<string>> exchange;
-                if(separate)exchange=session.Exchange;
-                else exchange=browser.Exchange;
-                var meter=new BrowserMeter(store,text=>dispatcher.BeginInvoke(new Action(()=>{
-                    if(quitting||webCancel!=job||token.IsCancellationRequested)return;
-                    progress=text;Update();
-                })),exchange);
-                // BeginWeb detaches old values synchronously, before any exchange.
-                var pending=meter.Run(token,BrowserMeter.Select(group),keepHistory);
-                visible|=Sources.Google;Update();
-                // Let the private process finish exiting off the UI thread.
-                return await pending.ConfigureAwait(false);
-            }
+            await browserLock.WaitAsync(token).ConfigureAwait(false);
+            try{
+                using(var session=services.CreateSession()){
+                    var meter=new BrowserMeter(store,text=>dispatcher.BeginInvoke(new Action(()=>{
+                        if(quitting||webCancel!=job||token.IsCancellationRequested)return;
+                        progress=text;Update();
+                    })),session.Exchange);
+                    var pending=meter.Run(token,BrowserMeter.Select(group),keepHistory);
+                    visible|=Sources.Google;Update();
+                    return await pending.ConfigureAwait(false);
+                }
+            }finally{browserLock.Release();}
         }
         async Task QueryPages(CancellationTokenSource job,string group){
             var token=job.Token;
-            bool separate=Independent,common=group=="common";
+            bool common=group=="common";
             window.DetailNotice="";window.DetailGroup=group;progress="正在读取网页额度";
             bool keepHistory=visible.Any(Sources.Google);
             if(common){window.WebSuccessful=false;notice=details="";visible&=~Sources.Google;webDue=long.MaxValue;}
             else if(!visible.Any(Sources.Google))store.Forget(Sources.Google);
             try{
-                var report=await CollectPages(job,group,separate,keepHistory);
+                var report=await CollectPages(job,group,keepHistory);
                 if(quitting||token.IsCancellationRequested)return;
                 CloudFinished(Sources.Google,report.Stop==""&&report.Parsed>0);
-                if(!Connected)visible&=~Sources.Grants;
                 if(!common&&report.Stop!="mismatch"){
                     window.DetailNotice=report.Summary;
                     return;
                 }
                 notice=report.Summary;details=report.Details;
                 window.WebSuccessful=report.HomeReady;
-                if(separate){
-                    if(report.Stop=="login"||report.Stop=="redirected")notice=LoginRequired;
-                    else if(report.Stop=="mismatch")notice="账号不一致 · 请到设置里登录与换号";
-                    else if(report.Stop=="noBrowser"||report.Stop=="timeout"||report.Stop=="network")
-                        notice="网页查询暂时失败，稍后自动重试";
-                    else if(report.Pause)notice="自动刷新已暂停";
-                    else if(report.Stop==""&&!report.Complete){
-                        // Flow Music and other optional balances may need their
-                        // own login. Keep refreshing the remaining services.
-                        var items=J.Obj(report.Save(),"items");
-                        foreach(var page in BrowserMeter.Common){
-                            string code=J.Str(items,page.Id);
-                            if(code=="login"||code=="redirected"){
-                                window.WebSuccessful=page.Id=="music"&&Array.TrueForAll(BrowserMeter.Common,p=>p.Id=="music"||J.Str(items,p.Id)=="ok");
-                                notice=window.WebSuccessful
-                                    ?"更新 "+report.Parsed+" 项 · Flow Music 可单独登录"
-                                    :"更新 "+report.Parsed+" 项 · "+page.Title+" 需登录";
-                                break;
-                            }
+                if(report.Stop=="login"||report.Stop=="redirected")notice=LoginRequired;
+                else if(report.Stop=="mismatch")notice="账号不一致 · 请到设置里重新登录";
+                else if(report.Stop=="noBrowser"||report.Stop=="timeout"||report.Stop=="network")
+                    notice="网页查询暂时失败，稍后自动重试";
+                else if(report.Pause)notice="自动刷新已暂停";
+                else if(report.Stop==""&&!report.Complete){
+                    var items=J.Obj(report.Save(),"items");
+                    foreach(var page in BrowserMeter.Common){
+                        string code=J.Str(items,page.Id);
+                        if(code=="login"||code=="redirected"){
+                            window.WebSuccessful=page.Id=="music"&&Array.TrueForAll(BrowserMeter.Common,p=>p.Id=="music"||J.Str(items,p.Id)=="ok");
+                            notice=window.WebSuccessful
+                                ?"更新 "+report.Parsed+" 项 · Flow Music 可单独登录"
+                                :"更新 "+report.Parsed+" 项 · "+page.Title+" 需登录";
+                            break;
                         }
                     }
                 }
@@ -233,14 +211,8 @@ namespace Laniakea {
                 else if(common&&!settings.Paused){
                     long now=Snapshot.Clock;
                     if(report.Refreshed)lastWebAt=(long)J.Num(store.Dashboard(Sources.Google),"lastRun");
-                    // A missing window or broken pipe is recoverable. Respect
-                    // shorter user intervals without restarting successful pages.
                     long retry=report.Stop=="noBrowser"?60000L:900000L;
                     webDue=now+(report.Stop==""?settings.WebInterval:Math.Min(retry,settings.WebInterval));
-                    if(!separate&&report.Stop=="noBrowser"){
-                        waitingForWindow=true;
-                        notice=CanReadPages?"窗口暂不可用，稍后自动重试":WaitForWindow;
-                    }
                 }
             }catch(Exception){
                 if(quitting||token.IsCancellationRequested)return;
@@ -251,18 +223,22 @@ namespace Laniakea {
                 job.Dispose();webCancel=null;progress="";window.ActiveGroup="";Update();
             }
         }
-        async Task QueryGrants(CancellationTokenSource job,IQuotaLink link){
+        async Task QueryGrants(CancellationTokenSource job){
             var token=job.Token;
             grantNotice="";visible&=~Sources.Grants;store.Forget(Sources.Grants);Update();
             long delay=settings.WebInterval;
             try{
-                var result=await GrantUsage.Query(link.Exchange,token);
+                await browserLock.WaitAsync(token).ConfigureAwait(false);
+                D result;
+                try{
+                    using(var session=services.CreateSession())
+                        result=await GrantUsage.Query(session.Exchange,token).ConfigureAwait(false);
+                }finally{browserLock.Release();}
                 token.ThrowIfCancellationRequested();
-                if(link!=browser||!link.Connected){delay=0;return;}
                 var code=J.Str(result,"status");
                 if(Identity.Temporary(code)||code=="noBrowser")delay=RetryPeriod;
                 else if(code=="closed"||code=="changed"){
-                    grantNotice="标签已接管 · 本次会话暂停";delay=-1;
+                    grantNotice="页面发生变化 · 稍后重试";delay=RetryPeriod;
                 }
                 store.SetGrants(result);
                 CloudFinished(Sources.Grants,code=="ok");

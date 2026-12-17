@@ -32,8 +32,6 @@ public final class ScanCodeTests {
         for(int i=0;i<4;i++){
             int w=side+(i%2==0?138:0),h=side+(i%2==0?0:138),stride=w+28;
             int base=15;
-            // Last row has no trailing padding. Android may expose a direct ByteBuffer
-            // with a nonzero initial position. Vary rotation, contrast and orientation.
             ByteBuffer bytes=ByteBuffer.allocateDirect(base+stride*(h-1)+w);
             bytes.position(base);
             byte[] rotated=new byte[image.length];
@@ -56,10 +54,10 @@ public final class ScanCodeTests {
             CLOUD.replace(".dev/",".dev.evil/"),CLOUD.replace(".dev/",".dev:443/"),
             CLOUD.replace("https://","https://name@"),CLOUD.replace("/#","/?k=#"),
             " "+CLOUD, CLOUD+"\n", CLOUD+"x", CLOUD.substring(0,CLOUD.length()-1),
-            LAN.replace("192.168","127.0"),LAN.replace("192.168","8.8"),LAN+"?id=x","javascript:alert(1)"})
+            LAN,LAN.replace("192.168","127.0"),"javascript:alert(1)"})
             check(!ScanCode.accepts(s),"unexpectedly accepted a non-pairing code");
         scan(qr(CLOUD),CLOUD);
-        scan(qr(LAN),LAN);
+        scan(qr(LAN),"");
         scan(qr("https://example.org/"),"");
         scan(qr(CLOUD.replace("laniakea","arbitrary")),"");
         byte[] blank=new byte[100*100];
@@ -68,14 +66,13 @@ public final class ScanCodeTests {
         check(decoder.read(ByteBuffer.wrap(blank),100,101,100,1)==null,"short buffer");
         check(decoder.read(ByteBuffer.wrap(blank),100,100,100,2)==null,"wrong plane");
         check(decoder.read(ByteBuffer.wrap(blank),100,100,98,1)==null,"bad stride");
-        System.out.println("OK  Camera QR rotation, padded planes, lookalikes, private LAN and malformed input");
+        System.out.println("OK  Camera QR rotation, padded planes, cloud-only validation and malformed input");
         if(args.length>0){
             Path folder=Paths.get(args[0]);
-            Path cloud=folder.resolve("sample.qr"), lan=folder.resolve("sample-lan.qr");
-            if(Files.exists(cloud)||Files.exists(lan)){
+            Path cloud=folder.resolve("sample.qr");
+            if(Files.exists(cloud)){
                 scan(Files.readAllBytes(cloud),CLOUD);
-                scan(Files.readAllBytes(lan),LAN);
-                System.out.println("OK  Windows ShareQr -> Android camera decoder, cloud + LAN in 4 orientations");
+                System.out.println("OK  Windows ShareQr -> Android camera decoder, cloud in 4 orientations");
             }
         }
     }

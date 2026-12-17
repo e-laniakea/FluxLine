@@ -11,8 +11,6 @@ namespace Laniakea {
         int sectionIndex;
         string layoutKey="",headerKey="";
         internal int RebuiltSections {get;private set;}
-        // Each group owns a stable container. Most status/progress ticks change
-        // only one section or the title bar, not the chart, table or footer.
         void Section(string key,Action build){
             StackPanel piece;
             if(sectionIndex==surfaceBody.Children.Count){
@@ -48,35 +46,40 @@ namespace Laniakea {
             }
             sectionIndex=0;
             if(EnabledSources==Sources.None)Section("empty",()=>{
-                var title=Txt("选择一个来源，查看你的额度",17,Ink,true);
-                title.Margin=M(0,36,0,4);body.Children.Add(title);
-                ChatText("所有查询都已关闭。点击右上角的设置图标，选择数据来源。",Sub);
-                InlineAction("登录 Google",()=>Accounts?.Invoke());
+                var card=CardGroup(new StackPanel{Margin=M(16,14,16,14),Children={
+                    Txt("选择数据来源",15,Ink,true),
+                    new TextBlock{Text="当前未启用任何额度来源。点击右上角设置图标开启所需服务。",Foreground=B(Sub),
+                        FontSize=12.5,TextWrapping=TextWrapping.Wrap,Margin=M(0,6,0,0),LineHeight=19}
+                }});
+                card.Margin=M(0,8,0,6);body.Children.Add(card);
+                InlineAction("登录 Google 账号",()=>Accounts?.Invoke());
             });
             else if(page==1)Section(J.Json(J.Obj(data.Raw,"apiProject"))+onlyAvailable+ActiveGroup+progress+notice+WebPaused+data.Now/60000,Project);
             else if(page==2)Section(J.Json(J.Obj(data.Raw,"web"))+J.Json(J.Obj(data.Raw,"webState"))+ActiveGroup+progress+notice+WebPaused+data.Now/60000,More);
-            else if(page>=4)Section(page==7?GrantKey():ChatKey(),ChatDetails);
+            else if(page>=7)Section(page==7?GrantKey():ChatKey(),ChatDetails);
             else if(chat)Chat();
             else{
-                // Keep refresh results visible even in a short high-DPI work area.
                 GoogleStatus();
                 Home();
             }
             if(focus!=""&&!focused.IsDescendantOf(this))FocusTarget(this,focus)?.Focus();
+            FitHeight();
         }
-        string GrantKey()=>J.Json(J.Obj(data.Raw,"grants"))+GrantHint+GrantBusy+GrantDue+BrowserReady+data.Now/60000;
+        string GrantKey()=>J.Json(J.Obj(data.Raw,"grants"))+GrantHint+GrantBusy+GrantDue+data.Now/60000;
         string ChatKey()=>J.Json(ChatData)+ChatNotice+ChatBusy+ChatDue+data.Now/60000;
-        void InlineAction(string title,Action run){
-            var row=Row(35,-1,20);row.Margin=M(12,0,8,0);
-            Put(row,Txt(title,12.5,Sky,true));Put(row,Glyph("next",Sky,13),1,true);
-            var b=Button(row,title,run,Tile);b.Margin=M(0,6,0,4);body.Children.Add(b);
+        void InlineAction(string title,Action run,PanelTone tone=Accent){
+            var row=Row(38,-1,16);row.Margin=M(14,0,12,0);
+            Put(row,Txt(title,12.5,tone,true));Put(row,Glyph("next",tone,13),1,true);
+            var b=Button(row,title,run,Card,new CornerRadius(10));
+            b.BorderBrush=B(CardBorder);b.BorderThickness=new Thickness(1);
+            b.Margin=M(0,6,0,0);body.Children.Add(b);
         }
         void DetailQuery(string group,string label){
-            if(ActiveGroup=="common")ChatText(progress!=""?progress:"正在自动刷新…",Sky,2);
+            if(ActiveGroup=="common")ChatText(progress!=""?progress:"正在自动刷新…",Accent,2);
             else if(ActiveGroup==group)InlineAction((progress!=""?progress:"正在查询")+" · 停止",()=>QueryWeb?.Invoke(group));
             else InlineAction(label,()=>QueryWeb?.Invoke(group));
             if(notice!=""&&ActiveGroup=="")ChatText(notice,WebPaused?Amber:Dim,2);
-            if(WebPaused)ChatText("自动刷新已暂停。点首页刷新可恢复。",Amber,2);
+            if(WebPaused)ChatText("自动刷新已暂停，点顶部刷新可恢复。",Amber,2);
         }
     }
 }

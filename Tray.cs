@@ -11,14 +11,11 @@ namespace Laniakea {
     // Dependencies are replaceable for the isolated window tests. Production
     // never accepts a caller-provided executable, browser route or command.
     internal sealed class TrayServices {
-        internal Func<IQuotaLink> CreateLink=()=>new BrowserLink();
-        internal Func<bool,Func<bool>,Task> Login=QuotaProfile.SignInAsync;
-        internal Func<IQuotaSession> CreateIndependent=()=>new IndependentSession();
+        internal Func<LoginTarget,Func<bool>,Task> Login=QuotaProfile.SignInAsync;
+        internal Func<IQuotaSession> CreateSession=()=>new IndependentSession();
         internal Func<CancellationToken,Action<D>,string,Action<string>,Task<D>> Chat=CodexClient.ReadAsync;
         internal Func<CancellationToken,Task<D>> Cli=AgyUsage.ReadAsync;
         internal Func<SetupInfo> Detect=SetupInfo.Detect;
-        internal Action<bool> Register=ChromeSetup.Register;
-        internal Action RestoreFiles=ChromeSetup.PrepareFiles;
     }
 
     internal sealed partial class Tray:IDisposable {
@@ -26,7 +23,6 @@ namespace Laniakea {
             using(var stream=typeof(Tray).Assembly.GetManifestResourceStream("icon.ico"))return new Icon(stream,size,size);
         }
         readonly TrayServices services;
-        IQuotaLink browser;
         readonly EventWaitHandle activate;
         readonly UsageStore store;
         readonly Preferences settings;
@@ -40,23 +36,20 @@ namespace Laniakea {
         Icon star;
         DesktopTheme currentTheme;
         long checkTheme,displayAfter;
-        bool quitting,changing,connected,hasGrants,saveFailed;
-        bool Connected=>browser?.Connected==true;
+        bool quitting,changing,saveFailed;
 
         internal Tray(string path,EventWaitHandle activate,TrayServices services=null){
             this.services=services??new TrayServices();
             this.activate=activate;store=new UsageStore(path,true);settings=new Preferences(path);
             window.Refresh=RefreshGoogle;window.ChatRefresh=RefreshChat;window.QueryWeb=OnDemand;
             window.QueryGrants=RefreshGrants;window.Exit=Quit;window.ShowSettings=()=>{if(CanChangeSettings())Setup();};
-            window.Accounts=OpenIndependent;
-            window.MusicLogin=()=>{_=SignInAsync(true);};
-            window.UseBrowser=UseBrowserAccount;
-            window.UsingDedicated=()=>Independent;
+            window.Accounts=()=>OpenSignIn(LoginTarget.Google);
+            window.MusicLogin=()=>OpenSignIn(LoginTarget.FlowMusic);
+            window.OpenAILogin=()=>OpenSignIn(LoginTarget.OpenAI);
             window.ApplySettings=Apply;window.SaveChoice=SaveChoice;window.ResetSettings=Reset;
             window.RefreshAfterSetup=()=>Update(true);
-            window.Connect=Register;window.Probe=ConnectionHint;
             window.Closing+=(s,e)=>{if(!quitting){e.Cancel=true;window.Hide();}};
-            InstallCloud(path);InstallShare();
+            InstallCloud(path);
             menu.OpenItem.Click+=(s,e)=>OpenDashboard();
             menu.RefreshItem.Click+=(s,e)=>{if(!Busy&&!SigningIn)RefreshAll();};
             menu.PairItem.Click+=(s,e)=>OpenPairing();
@@ -74,21 +67,17 @@ namespace Laniakea {
             var state=store.Dashboard(Enabled&Sources.Google);
             lastWebAt=(long)J.Num(state,"lastRun");
             string stop=J.Str(J.Obj(state,"webReport"),"stop");
-            if(Independent&&settings.Paused&&(stop=="login"||stop=="redirected"))notice=LoginRequired;
-            if(Independent&&QuotaProfile.Pending){
+            if(settings.Paused&&(stop=="login"||stop=="redirected"))notice=LoginRequired;
+            if(QuotaProfile.Pending){
                 notice=LoginRequired;
                 if(!settings.Paused)PauseWeb();
             }
             window.EnabledSources=Enabled;
-            window.Repository=ReleaseChannel.Publisher!=""?ReleaseChannel.Publisher:settings.Repository;
             window.Switch(Enabled.UseChat(chatFirst||J.Bool(state,"showChat")||Enabled.Any(Sources.Codex)&&!state.ContainsKey("showChat")));
             window.ChangedPlatform=()=>store.SelectChat(window.IsChat);
-            if(open||settings.Configured)PreparePlugin();
             long start=Snapshot.Clock+(refresh||refreshChat?0:650);
             chatDue=cliDue=webDue=grantDue=start;
             Update();icon.Visible=true;timer.Start();
-            // An explicit --refresh behaves like pressing refresh on the board.
-            // Ordinary startup must preserve a deliberate pause.
             if(refresh&&settings.Configured&&settings.Paused&&Enabled.Any(Sources.Google)&&!QuotaProfile.Pending)
                 StartWeb("common",true);
             if(open)Open();
@@ -100,15 +89,9 @@ namespace Laniakea {
             long t=Snapshot.Clock;
             if(t>=checkTheme)SyncTheme();
             if(changing)return;
-            MaintainPlugin(t);
-            if(connected!=Connected||windowSignal!=(browser?.WindowSignal??0)||hasGrants!=(browser?.HasGrants==true)||saveFailed!=store.SaveFailed||
-                (window.IsVisible&&!window.Configuring&&t>=displayAfter))Update();
+            if(saveFailed!=store.SaveFailed||(window.IsVisible&&!window.Configuring&&t>=displayAfter))Update();
             if(!settings.Configured||Enabled==Sources.None)return;
-            if(!Independent&&!SigningIn&&!CanReadPages&&Enabled.Any(Sources.Google)&&!settings.Paused&&t>=webDue&&!waitingForWindow){
-                waitingForWindow=true;Update();
-            }
-            var due=Enabled.Automatic(webCancel==null&&CanReadPages,settings.Paused,t,chatDue,cliDue,webDue,
-                !BillingBusy&&GrantReady,grantDue);
+            var due=Enabled.Automatic(webCancel==null&&grantCancel==null&&CanReadPages,settings.Paused,t,chatDue,cliDue,webDue,grantDue);
             if(due.Any(Sources.Grants))StartGrants(false);
             if(window.IsChat&&due.Any(Sources.Codex))StartChat();
             if(due.Any(Sources.Google))StartWeb("common",false);
@@ -137,122 +120,134 @@ namespace Laniakea {
         void Open(){
             if(quitting)return;
             SyncTheme();
-            if(browser==null&&!settings.PluginOff)PreparePlugin();
             if(!settings.Configured&&!window.Configuring)Setup();
             Update(true);window.Reveal();
         }
         void Setup(){
             if(changing||quitting||SigningIn)return;
-            window.OpenSetup(services.Detect(),!settings.Configured,Connected,settings.Paused,settings.IntervalMinutes);
+            window.OpenSetup(services.Detect(),!settings.Configured,settings.Paused,settings.IntervalMinutes);
         }
         bool CanChangeSettings(){
             if(changing||quitting)return false;
             if(!SigningIn)return true;
-            window.SetupMessage("请先完成独立登录，再更改设置。",true);
+            window.SetupMessage("请先完成浏览器登录，再更改设置。",true);
             return false;
+        }
+        internal async Task SaveSources(Sources selected,bool paused,int? intervalMinutes=null,bool deploy=false,bool keepSetup=false){
+            changing=true;
+            try{
+                var previous=Enabled;
+                int oldMinutes=settings.IntervalMinutes;
+                bool wasPaused=settings.Paused;
+                var removed=previous&~selected;
+                await StopJobs(removed|(paused?Sources.Chrome:Sources.None));
+                if(quitting)return;
+                settings.Save(selected,paused,intervalMinutes);
+                if(removed!=Sources.None)ClearCloud(false);
+                visible&=selected&~removed;
+                store.Forget(removed);
+                if(!selected.Any(Sources.Google))lastWebAt=0;
+                if(!selected.Any(Sources.Google)||paused||!previous.Any(Sources.Google)||wasPaused){
+                    window.DetailNotice="";
+                    notice=details="";
+                    if(webCancel==null)progress="";
+                }
+                if(!selected.Any(Sources.Agy))cliNotice="";
+                if(!selected.Any(Sources.Grants)){grantNotice="";lastGrantAt=0;}
+                if(!selected.Any(Sources.Codex))chatNotice="";
+                window.EnabledSources=selected;
+                long now=Snapshot.Clock;
+                if(!previous.Any(Sources.Codex))chatDue=now;
+                if(!previous.Any(Sources.Agy))cliDue=now;
+                if(oldMinutes!=settings.IntervalMinutes){
+                    chatDue=Math.Min(chatDue,now+settings.WebInterval);
+                    cliDue=Math.Min(cliDue,now+settings.WebInterval);
+                }
+                if(paused||!selected.Any(Sources.Grants))grantDue=long.MaxValue;
+                else if(!previous.Any(Sources.Grants)||wasPaused||deploy)grantDue=now;
+                else if(oldMinutes!=settings.IntervalMinutes&&!BillingBusy)
+                    grantDue=Math.Max(now,lastGrantAt+settings.WebInterval);
+                if(paused||!selected.Any(Sources.Google))webDue=long.MaxValue;
+                else if(!previous.Any(Sources.Google)||wasPaused||deploy)webDue=now;
+                else if(oldMinutes!=settings.IntervalMinutes&&webCancel==null)
+                    webDue=Math.Max(now,lastWebAt+settings.WebInterval);
+                if(!keepSetup){
+                    bool preferChat=selected.Any(Sources.Codex)?window.IsChat||!previous.Any(Sources.Codex):
+                        window.IsChat&&!previous.Any(Sources.Codex)&&previous.Any(Sources.Grants);
+                    window.EndSetup(selected.UseChat(preferChat));
+                    store.SelectChat(window.IsChat);
+                }
+            }finally{changing=false;Update();}
         }
         async void SaveChoice(Sources selected,int minutes){
             if(!CanChangeSettings())return;
             var removed=Enabled&~selected;
             window.SetupWorking(true);
             try{
-                await SaveSources(selected,settings.Paused&&selected.Any(Sources.Chrome),settings.Repository,minutes,keepSetup:true);
+                await SaveSources(selected,settings.Paused&&selected.Any(Sources.Chrome),minutes,keepSetup:true);
                 window.SetupWorking(false);
                 window.SettingsSaved(Enabled,settings.IntervalMinutes,removed);
             }catch(Exception){window.SetupMessage("无法保存偏好，请检查本地目录的写入权限。",true);}
             finally{window.SetupWorking(false);Update();}
         }
-        async void Apply(Sources selected,string repo){
+        async void Apply(Sources selected){
             if(!CanChangeSettings())return;
-            if(ReleaseChannel.Clean(repo)!=repo.Trim()){window.SetupMessage("仓库格式应为 账号/仓库名，或留空。",true);return;}
             window.SetupWorking(true);
             try{
-                await SaveSources(selected,settings.Paused&&selected.Any(Sources.Chrome),repo);
+                await SaveSources(selected,settings.Paused&&selected.Any(Sources.Chrome));
             }catch(Exception){window.SetupMessage("无法保存偏好，请检查本地目录的写入权限。",true);}
             finally{window.SetupWorking(false);Update();}
         }
         async void Reset(){
             if(!CanChangeSettings())return;
-            StopSharing();ClearCloud(true);changing=true;window.SetupWorking(true);
+            ClearCloud(true);changing=true;window.SetupWorking(true);
             bool failed=false;
             try{
                 await StopJobs(Sources.All);
                 if(quitting)return;
                 try{settings.Reset();}catch{failed=true;}
-                visible=Sources.None;StopPlugin();
-                lastWebAt=0;
-                try{services.Register(false);}catch{failed=true;}
+                visible=Sources.None;lastWebAt=0;lastGrantAt=0;
                 try{window.Login.Enabled=false;}catch{failed=true;}
                 store.Clear();await store.FlushAsync();
                 failed|=store.SaveFailed;
-                window.EnabledSources=Sources.None;window.Repository=ReleaseChannel.Publisher;
+                window.EnabledSources=Sources.None;
                 notice=progress=chatNotice=grantNotice=details=cliNotice="";
-                window.OpenSetup(services.Detect(),true,false,false);
+                window.OpenSetup(services.Detect(),true,false);
                 window.SetupMessage(failed?"部分清理失败，请按说明核对本机文件。":"本版已重置，未更改账号登录。",failed);
             }catch{window.SetupMessage("清理失败，请按说明手动清理。",true);}
             finally{changing=false;window.SetupWorking(false);Update();}
         }
-        // Update can run between timer ticks. Observe every link transition here
-        // so an unrelated repaint cannot swallow the reconnect and miss a refresh.
-        void ObserveBrowser(){
-            bool ready=Connected;
-            long signal=browser?.WindowSignal??0;
-            if(signal!=windowSignal){
-                windowSignal=signal;
-                if(!Independent&&CanReadPages&&waitingForWindow&&!settings.Paused&&webCancel==null)webDue=Snapshot.Clock;
-            }
-            if(connected==ready)return;
-            connected=ready;
-            visible&=~Sources.Grants;
-            grantNotice="";
-            if(ready&&Enabled.Any(Sources.Grants))grantDue=Snapshot.Clock;
-            if(Independent)return;
-            if(!ready){
-                notice=details="";
-                return;
-            }
-            // A different browser profile may have taken over the native host.
-            // Revalidate before making any current values visible again.
-            visible&=~Sources.Google;
-            if(Enabled.Any(Sources.Google)&&!settings.Paused&&webCancel==null)
-                webDue=waitingForWindow?Snapshot.Clock:Snapshot.Clock+600;
-        }
         void Update(bool opening=false){
             if(quitting)return;
-            ObserveBrowser();hasGrants=browser?.HasGrants==true;saveFailed=store.SaveFailed;
+            saveFailed=store.SaveFailed;
             icon.Text="Laniakea 3.6 · "+(Busy?"正在刷新":"单击查看剩余额度");
             menu.RefreshItem.Text=Busy?"正在刷新…":"立即刷新";
             menu.RefreshItem.Enabled=Enabled!=Sources.None&&!Busy&&!changing&&!SigningIn;
             menu.PairItem.Enabled=menu.SettingsItem.Enabled=!changing&&!SigningIn;
             menu.PairItem.Available=settings.Configured&&Enabled!=Sources.None;
-            menu.SettingsItem.Text=server==null?"设置":"设置 · 共享中";
             if(!opening&&!window.IsVisible)return;
-            if(window.Configuring){window.SetConnected(connected);return;}
+            if(window.Configuring)return;
             long now=Snapshot.Clock;
-            var data=new Snapshot(store.Dashboard(visible&Enabled,!connected&&!Independent),now,cliNotice!="",settings.WebInterval);
+            var data=new Snapshot(store.Dashboard(visible&Enabled,false),now,cliNotice!="",settings.WebInterval);
             string warning=!Enabled.Any(Sources.Google)?"":settings.Paused&&notice==""?"自动刷新已暂停":notice;
-            if(waitingForWindow&&!CanReadPages&&!settings.Paused&&Enabled.Any(Sources.Google))warning=PendingReason;
-            if(!connected&&!Independent&&warning==""&&data.Last>0)warning="上次读数 · "+Snapshot.Local(data.Last,"MM/dd HH:mm");
-            window.BrowserReady=connected;
             window.WebPaused=settings.Paused;
             window.WebDetails=details;
             window.CliNotice=cliNotice;
             window.ChatBusy=chatCancel!=null;
             window.GrantBusy=BillingBusy;
-            window.GrantHint=grantNotice!=""?grantNotice:settings.Paused?"自动刷新已暂停":
-                !GrantReady?"浏览器打开后自动刷新":"";
-            window.GrantDue=grantDue;
+            window.GrantHint=grantNotice!=""?grantNotice:settings.Paused?"自动刷新已暂停":"";
+            window.GrantDue=grantDue==long.MaxValue?0:grantDue;
             window.ChatDue=chatDue==long.MaxValue?0:chatDue;
             window.ChatNotice=chatNotice;
             window.ChatHint=window.ChatBusy?"正在查询 Codex，点击停止":"立即刷新 ChatGPT 额度"+
-                (window.ChatDue>0?"\n下次查询  "+Snapshot.Local(chatDue,"MM/dd HH:mm"):"");
+                (window.ChatDue>0?"\n下次刷新  "+Snapshot.Local(chatDue,"MM/dd HH:mm"):"");
             window.UpdateView(data,GoogleBusy,progress,warning,NextWebAt);
             if(saveFailed)window.ShowNote("无法保存缓存，读数仅在本次有效");
             displayAfter=now+30000;
         }
         async void Quit(){
             if(quitting)return;
-            quitting=true;StopSharing();timer.Stop();icon.Visible=false;window.Hide();
+            quitting=true;timer.Stop();icon.Visible=false;window.Hide();
             var disconnect=CloudOffline();
             await Task.WhenAny(StopJobs(Sources.All),Task.Delay(7000));
             await Task.WhenAny(store.FlushAsync(),Task.Delay(2500));
@@ -260,8 +255,8 @@ namespace Laniakea {
             App.Current.Shutdown();
         }
         public void Dispose(){
-            cloudStop.Cancel();StopSharing();timer.Stop();webCancel?.Cancel();grantCancel?.Cancel();cliCancel?.Cancel();chatCancel?.Cancel();
-            browser?.Dispose();icon.Visible=false;icon.Dispose();menu.Dispose();star?.Dispose();
+            cloudStop.Cancel();timer.Stop();webCancel?.Cancel();grantCancel?.Cancel();cliCancel?.Cancel();chatCancel?.Cancel();
+            browserLock.Dispose();icon.Visible=false;icon.Dispose();menu.Dispose();star?.Dispose();
         }
     }
 }

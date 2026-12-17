@@ -1,7 +1,5 @@
-'use strict';
-
-// Static content script, isolated world. Only the extension's worker can request a reading.
-(() => {
+function readGrantPage() {
+  'use strict';
   const page = 'https://platform.openai.com/settings/organization/billing/credit-grants';
   const headers = [
     /^(?:received|issued|date received|(?:收到|接收|获取|领取|获得|发放|到账|入账|接獲|獲得|發放|到帳)(?:日期|时间|時間)?)$/i,
@@ -124,12 +122,6 @@
     }
     return {state:'ok',rows};
   }
-  chrome.runtime.onMessage.addListener((message, sender, reply) => {
-    if (message?.kind !== 'readGrants' || sender?.id !== chrome.runtime.id || sender.tab ||
-        (sender.url && !sender.url.startsWith('chrome-extension://' + chrome.runtime.id + '/')) ||
-        window.top !== window || location.href !== page || document.visibilityState !== 'hidden') return;
-    let result;
-    try { result = read(); } catch { result = {state:'invalid'}; }
-    reply(result);
-  });
-})();
+  if (window.top !== window || location.href !== page || document.visibilityState !== 'hidden') return undefined;
+  try { return read(); } catch { return {state:'invalid'}; }
+}
