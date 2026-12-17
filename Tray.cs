@@ -92,11 +92,17 @@ namespace Laniakea {
             if(saveFailed!=store.SaveFailed||(window.IsVisible&&!window.Configuring&&t>=displayAfter))Update();
             if(!settings.Configured||Enabled==Sources.None)return;
             var due=Enabled.Automatic(webCancel==null&&grantCancel==null&&CanReadPages,settings.Paused,t,chatDue,cliDue,webDue,grantDue);
-            if(due.Any(Sources.Grants))StartGrants(false);
-            if(window.IsChat&&due.Any(Sources.Codex))StartChat();
-            if(due.Any(Sources.Google))StartWeb("common",false);
-            if(due.Any(Sources.Agy))StartCli();
-            if(!window.IsChat&&due.Any(Sources.Codex))StartChat();
+            if(window.IsChat){
+                if(due.Any(Sources.Codex))StartChat();
+                if(due.Any(Sources.Grants))StartGrants(false);
+                if(due.Any(Sources.Google))StartWeb("common",false);
+                if(due.Any(Sources.Agy))StartCli();
+            }else{
+                if(due.Any(Sources.Google))StartWeb("common",false);
+                if(due.Any(Sources.Agy))StartCli();
+                if(due.Any(Sources.Grants))StartGrants(false);
+                if(due.Any(Sources.Codex))StartChat();
+            }
         }
         void SyncTheme(){
             checkTheme=Snapshot.Clock+4000;
@@ -147,6 +153,7 @@ namespace Laniakea {
                 visible&=selected&~removed;
                 store.Forget(removed);
                 if(!selected.Any(Sources.Google))lastWebAt=0;
+                if(!selected.Any(Sources.Google)||paused||!previous.Any(Sources.Google)||wasPaused)webFailures=0;
                 if(!selected.Any(Sources.Google)||paused||!previous.Any(Sources.Google)||wasPaused){
                     window.DetailNotice="";
                     notice=details="";

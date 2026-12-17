@@ -22,9 +22,11 @@ namespace Laniakea {
         }
         readonly AnonymousPipeServerStream commands,replies;
         readonly SafeProcessHandle child;
+        SafeWaitHandle job;
         readonly SemaphoreSlim gate=new SemaphoreSlim(1,1);
         readonly byte[] chunk=new byte[16384];
         static readonly Encoding Utf8=new UTF8Encoding(false,true);
+        static readonly byte[] CloseCommand=Utf8.GetBytes("{\"id\":999999,\"method\":\"Browser.close\",\"params\":{}}\0");
         const int MaxFrame=1024*1024;
         int start,end,sequence,disposed;
 
@@ -46,7 +48,7 @@ namespace Laniakea {
                 commands=new AnonymousPipeServerStream(PipeDirection.Out,HandleInheritability.Inheritable,65536);
                 replies=new AnonymousPipeServerStream(PipeDirection.In,HandleInheritability.Inheritable,65536);
                 child=Launch(executable,profileDirectory,commands.ClientSafePipeHandle.DangerousGetHandle(),
-                    replies.ClientSafePipeHandle.DangerousGetHandle());
+                    replies.ClientSafePipeHandle.DangerousGetHandle(),out job);
                 commands.DisposeLocalCopyOfClientHandle();
                 replies.DisposeLocalCopyOfClientHandle();
             }catch{
@@ -59,19 +61,21 @@ namespace Laniakea {
 
         // Chrome expects inherited read and write HANDLEs in that order, as
         // decimal uint32 values. Only these two handles cross the process boundary.
-        static SafeProcessHandle Launch(string exe,string folder,IntPtr input,IntPtr output){
-            const uint ExtendedStartup=0x00080000,NoConsole=0x08000000;
+        static SafeProcessHandle Launch(string exe,string folder,IntPtr input,IntPtr output,out SafeWaitHandle job){
+            const uint ExtendedStartup=0x00080000,NoConsole=0x08000000,CreateSuspended=0x00000004;
             var handles=new IntPtr(0x00020002); // PROC_THREAD_ATTRIBUTE_HANDLE_LIST
             string pipes=checked((uint)input.ToInt64()).ToString(CultureInfo.InvariantCulture)+","+
                 checked((uint)output.ToInt64()).ToString(CultureInfo.InvariantCulture);
             var cmd=new StringBuilder("\""+exe+"\" --headless=new --remote-debugging-pipe --remote-debugging-io-pipes="+pipes+
                 " --user-data-dir=\""+folder+"\" --no-first-run --no-default-browser-check --disable-background-mode"+
+                " --disable-background-networking --disable-component-update --disable-sync"+
                 " --disable-extensions --window-size=1360,930 --mute-audio about:blank");
             IntPtr size=IntPtr.Zero,values=IntPtr.Zero;
             InitializeProcThreadAttributeList(IntPtr.Zero,1,0,ref size);
             if(size.ToInt64()<=0)throw LaunchError();
             var list=Marshal.AllocHGlobal(size);
             bool initialized=false;
+            SafeWaitHandle jobHandle=null;
             try{
                 initialized=InitializeProcThreadAttributeList(list,1,0,ref size);
                 if(!initialized)throw LaunchError();
@@ -81,10 +85,27 @@ namespace Laniakea {
                 if(!UpdateProcThreadAttribute(list,0,handles,values,new IntPtr(2*IntPtr.Size),IntPtr.Zero,IntPtr.Zero))
                     throw LaunchError();
                 var startup=new StartupInfoEx{cb=Marshal.SizeOf(typeof(StartupInfoEx)),attributes=list};
-                if(!CreateProcessW(exe,cmd,IntPtr.Zero,IntPtr.Zero,true,ExtendedStartup|NoConsole,
+                if(!CreateProcessW(exe,cmd,IntPtr.Zero,IntPtr.Zero,true,ExtendedStartup|NoConsole|CreateSuspended,
                     IntPtr.Zero,Path.GetDirectoryName(exe),ref startup,out var pi))throw LaunchError();
-                CloseHandle(pi.thread);
-                return new SafeProcessHandle(pi.process,true);
+                try{
+                    jobHandle=CreateJobObjectW(IntPtr.Zero,null);
+                    var limits=new JobExtendedLimit{LimitFlags=0x00002000}; // KILL_ON_JOB_CLOSE
+                    if(jobHandle==null||jobHandle.IsInvalid||
+                       !SetInformationJobObject(jobHandle,9,ref limits,Marshal.SizeOf(typeof(JobExtendedLimit)))||
+                       !AssignProcessToJobObject(jobHandle,pi.process)){
+                        jobHandle?.Dispose();
+                        jobHandle=null;
+                    }
+                    ResumeThread(pi.thread);
+                    job=jobHandle;
+                    jobHandle=null;
+                    return new SafeProcessHandle(pi.process,true);
+                }catch{
+                    jobHandle?.Dispose();
+                    TerminateProcessHandle(pi.process,1);
+                    CloseHandle(pi.process);
+                    throw;
+                }finally{CloseHandle(pi.thread);}
             }finally{
                 if(initialized)DeleteProcThreadAttributeList(list);
                 Marshal.FreeHGlobal(values);
@@ -168,14 +189,31 @@ namespace Laniakea {
             // Closing the command stream signals Chrome to shut down gracefully.
             // If a request is still in flight, interrupt its blocking I/O first.
             if(gate.CurrentCount==0)Abort();
+            else{
+                try{commands?.Write(CloseCommand,0,CloseCommand.Length);}catch{}
+            }
             commands?.Dispose();
             replies?.Dispose();
-            if(child==null)return;
-            if(WaitForSingleObject(child,1800)==258){
-                Abort();
-                WaitForSingleObject(child,1000);
+            if(child!=null){
+                if(WaitForSingleObject(child,1500)==258){
+                    Abort();
+                    WaitForSingleObject(child,500);
+                }
+                child.Dispose();
             }
-            child.Dispose();
+            job?.Dispose();
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        struct JobExtendedLimit {
+            public long PerUserTimeLimit,PerJobTimeLimit;
+            public uint LimitFlags;
+            public UIntPtr MinWorkingSet,MaxWorkingSet;
+            public uint ActiveProcessLimit;
+            public UIntPtr Affinity;
+            public uint PriorityClass,SchedulingClass;
+            public ulong IoReadOps,IoWriteOps,IoOtherOps,IoReadBytes,IoWriteBytes,IoOtherBytes;
+            public UIntPtr ProcessMemoryLimit,JobMemoryLimit,PeakProcessMemory,PeakJobMemory;
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -198,7 +236,16 @@ namespace Laniakea {
         static extern bool CreateProcessW(string exe,StringBuilder command,IntPtr processSecurity,IntPtr threadSecurity,
             bool inherit,uint flags,IntPtr environment,string directory,ref StartupInfoEx startup,out ProcessInfo info);
         [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr handle);
+        [DllImport("kernel32.dll")] static extern uint ResumeThread(IntPtr thread);
+        [DllImport("kernel32.dll",CharSet=CharSet.Unicode,SetLastError=true)]
+        static extern SafeWaitHandle CreateJobObjectW(IntPtr attributes,string name);
+        [DllImport("kernel32.dll",SetLastError=true)]
+        static extern bool SetInformationJobObject(SafeWaitHandle job,int infoClass,ref JobExtendedLimit info,int length);
+        [DllImport("kernel32.dll",SetLastError=true)]
+        static extern bool AssignProcessToJobObject(SafeWaitHandle job,IntPtr process);
         [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(SafeProcessHandle process,uint timeout);
         [DllImport("kernel32.dll")] static extern bool TerminateProcess(SafeProcessHandle process,uint exitCode);
+        [DllImport("kernel32.dll",EntryPoint="TerminateProcess")]
+        static extern bool TerminateProcessHandle(IntPtr process,uint exitCode);
     }
 }

@@ -99,6 +99,7 @@ namespace Laniakea {
     internal sealed class IndependentSession:IQuotaSession {
         internal const string GrantUrl="https://platform.openai.com/settings/organization/billing/credit-grants";
         readonly string folder;
+        readonly object gate=new object();
         ChromePipe pipe;
         bool disposed;
         internal IndependentSession():this(QuotaProfile.Folder){}
@@ -129,7 +130,11 @@ namespace Laniakea {
         static string GrantStatus(string url){
             if(url.StartsWith("chrome-error:",StringComparison.Ordinal)||url=="about:blank"||url=="")return "network";
             if(Uri.TryCreate(url,UriKind.Absolute,out var uri)&&uri.Scheme=="https"&&
-               (uri.IdnHost=="auth.openai.com"||uri.AbsolutePath.StartsWith("/login",StringComparison.OrdinalIgnoreCase)||
+               (uri.IdnHost=="auth.openai.com"||
+                ((uri.IdnHost=="chatgpt.com"||uri.IdnHost.EndsWith(".openai.com",StringComparison.OrdinalIgnoreCase))&&
+                 (uri.AbsolutePath.StartsWith("/login",StringComparison.OrdinalIgnoreCase)||
+                  uri.AbsolutePath.StartsWith("/auth",StringComparison.OrdinalIgnoreCase)))||
+                uri.AbsolutePath.StartsWith("/login",StringComparison.OrdinalIgnoreCase)||
                 uri.AbsolutePath.StartsWith("/auth/",StringComparison.OrdinalIgnoreCase)))return "login";
             return "redirected";
         }
@@ -145,18 +150,29 @@ namespace Laniakea {
             D response;
             try{
                 response=await Task.Run(async ()=>{
-                    if(disposed||QuotaProfile.Pending&&folder==QuotaProfile.Folder)throw new IOException("请先关闭登录窗口");
-                    if(pipe==null){
+                    if(QuotaProfile.Pending&&folder==QuotaProfile.Folder)throw new IOException("请先关闭登录窗口");
+                    ChromePipe active;
+                    lock(gate){
+                        if(disposed)throw new OperationCanceledException();
+                        active=pipe;
+                    }
+                    if(active==null){
                         QuotaProfile.CheckFolder(folder,false);
-                        pipe=QuotaProfile.WithChrome(path=>new ChromePipe(path,folder));
-                        await pipe.Call("Browser.getVersion",null,null,token).ConfigureAwait(false);
+                        var launched=QuotaProfile.WithChrome(path=>new ChromePipe(path,folder));
+                        lock(gate){
+                            if(disposed){launched.Dispose();throw new OperationCanceledException();}
+                            pipe=active=launched;
+                        }
+                        await active.Call("Browser.getVersion",null,null,token).ConfigureAwait(false);
                     }
                     try{
                         return grants
-                            ?await ReadGrants(token).ConfigureAwait(false)
-                            :await Read(page,salt,token).ConfigureAwait(false);
+                            ?await ReadGrants(active,token).ConfigureAwait(false)
+                            :await Read(active,page,salt,token).ConfigureAwait(false);
                     }catch(ChromePipe.PageError){
                         return grants?new D{["state"]="network"}:Failed("network");
+                    }catch(ObjectDisposedException){
+                        throw new OperationCanceledException();
                     }
                 },token).ConfigureAwait(false);
             }catch(TimeoutException){throw new OperationCanceledException("后台刷新超时");}
@@ -171,15 +187,15 @@ namespace Laniakea {
         static string Required(D d,string name){
             string value=J.Str(d,name);if(value.Length==0)throw new IOException();return value;
         }
-        async Task<D> Read(BrowserMeter.Page page,string salt,CancellationToken token){
-            var target=await pipe.Call("Target.createTarget",new D{["url"]="about:blank",["background"]=true},null,token).ConfigureAwait(false);
+        async Task<D> Read(ChromePipe active,BrowserMeter.Page page,string salt,CancellationToken token){
+            var target=await active.Call("Target.createTarget",new D{["url"]="about:blank",["background"]=true},null,token).ConfigureAwait(false);
             string tab=Required(target,"targetId");
             try{
-                var attached=await pipe.Call("Target.attachToTarget",new D{["targetId"]=tab,["flatten"]=true},null,token).ConfigureAwait(false);
+                var attached=await active.Call("Target.attachToTarget",new D{["targetId"]=tab,["flatten"]=true},null,token).ConfigureAwait(false);
                 string s=Required(attached,"sessionId");
-                var nav=await pipe.Call("Page.navigate",new D{["url"]=page.Url},s,token).ConfigureAwait(false);
+                var nav=await active.Call("Page.navigate",new D{["url"]=page.Url},s,token).ConfigureAwait(false);
                 if(J.Str(nav,"errorText")!=""||J.Bool(nav,"isDownload"))return Failed("network");
-                Task<D> Frames()=>pipe.Call("Page.getFrameTree",null,s,token);
+                Task<D> Frames()=>active.Call("Page.getFrameTree",null,s,token);
                 D Main(D tree)=>J.Obj(J.Obj(tree,"frameTree"),"frame");
                 var timer=Stopwatch.StartNew();
                 D frame;
@@ -194,15 +210,17 @@ namespace Laniakea {
                     }
                     if(Allowed(page,url)){
                         if(timer.ElapsedMilliseconds-stableSince>=1800)break;
-                    }else if(timer.ElapsedMilliseconds>=6000)return Failed(Status(url));
-                    if(timer.ElapsedMilliseconds>=12500)return Failed("timeout");
+                    }else if(url!=""&&url!="about:blank"){
+                        if(timer.ElapsedMilliseconds>=6000)return Failed(Status(url));
+                    }else if(timer.ElapsedMilliseconds>=15000)return Failed("network");
+                    if(timer.ElapsedMilliseconds>=20000)return Failed("timeout");
                 }
                 string fid=Required(frame,"id"),loader=Required(frame,"loaderId");
-                var isolated=await pipe.Call("Page.createIsolatedWorld",new D{["frameId"]=fid,["worldName"]="Laniakea quota"},s,token).ConfigureAwait(false);
+                var isolated=await active.Call("Page.createIsolatedWorld",new D{["frameId"]=fid,["worldName"]="Laniakea quota"},s,token).ConfigureAwait(false);
                 int context=J.Int(isolated,"executionContextId");
                 if(context<=0)return Failed("network");
                 var expression="(async()=>{\n"+Reader.Value+"\nreturn readQuotaPage("+J.Json(page.Id)+","+J.Json(salt)+");})()";
-                var output=await pipe.Call("Runtime.evaluate",new D{
+                var output=await active.Call("Runtime.evaluate",new D{
                     ["expression"]=expression,["contextId"]=context,["awaitPromise"]=true,["returnByValue"]=true,
                     ["silent"]=true,["userGesture"]=false
                 },s,token).ConfigureAwait(false);
@@ -217,21 +235,22 @@ namespace Laniakea {
             }finally{
                 if(!token.IsCancellationRequested){
                     using(var timeout=new CancellationTokenSource(3000)){
-                        try{await pipe.Call("Target.closeTarget",new D{["targetId"]=tab},null,timeout.Token).ConfigureAwait(false);}
+                        try{await active.Call("Target.closeTarget",new D{["targetId"]=tab},null,timeout.Token).ConfigureAwait(false);}
                         catch(ChromePipe.PageError){ /* target already gone */ }
+                        catch(ObjectDisposedException){}
                     }
                 }
             }
         }
-        async Task<D> ReadGrants(CancellationToken token){
-            var target=await pipe.Call("Target.createTarget",new D{["url"]="about:blank",["background"]=true},null,token).ConfigureAwait(false);
+        async Task<D> ReadGrants(ChromePipe active,CancellationToken token){
+            var target=await active.Call("Target.createTarget",new D{["url"]="about:blank",["background"]=true},null,token).ConfigureAwait(false);
             string tab=Required(target,"targetId");
             try{
-                var attached=await pipe.Call("Target.attachToTarget",new D{["targetId"]=tab,["flatten"]=true},null,token).ConfigureAwait(false);
+                var attached=await active.Call("Target.attachToTarget",new D{["targetId"]=tab,["flatten"]=true},null,token).ConfigureAwait(false);
                 string s=Required(attached,"sessionId");
-                var nav=await pipe.Call("Page.navigate",new D{["url"]=GrantUrl},s,token).ConfigureAwait(false);
+                var nav=await active.Call("Page.navigate",new D{["url"]=GrantUrl},s,token).ConfigureAwait(false);
                 if(J.Str(nav,"errorText")!=""||J.Bool(nav,"isDownload"))return new D{["state"]="network"};
-                Task<D> Frames()=>pipe.Call("Page.getFrameTree",null,s,token);
+                Task<D> Frames()=>active.Call("Page.getFrameTree",null,s,token);
                 D Main(D tree)=>J.Obj(J.Obj(tree,"frameTree"),"frame");
                 var timer=Stopwatch.StartNew();
                 D frame;
@@ -246,18 +265,20 @@ namespace Laniakea {
                     }
                     if(AllowedGrant(url)){
                         if(timer.ElapsedMilliseconds-stableSince>=1500)break;
-                    }else if(timer.ElapsedMilliseconds>=6000)return new D{["state"]=GrantStatus(url)};
-                    if(timer.ElapsedMilliseconds>=12500)return new D{["state"]="timeout"};
+                    }else if(url!=""&&url!="about:blank"){
+                        if(timer.ElapsedMilliseconds>=6000)return new D{["state"]=GrantStatus(url)};
+                    }else if(timer.ElapsedMilliseconds>=15000)return new D{["state"]="network"};
+                    if(timer.ElapsedMilliseconds>=20000)return new D{["state"]="timeout"};
                 }
                 string fid=Required(frame,"id"),loader=Required(frame,"loaderId");
-                var isolated=await pipe.Call("Page.createIsolatedWorld",new D{["frameId"]=fid,["worldName"]="Laniakea grants"},s,token).ConfigureAwait(false);
+                var isolated=await active.Call("Page.createIsolatedWorld",new D{["frameId"]=fid,["worldName"]="Laniakea grants"},s,token).ConfigureAwait(false);
                 int context=J.Int(isolated,"executionContextId");
                 if(context<=0)return new D{["state"]="network"};
                 var expression="(()=>{\n"+GrantReader.Value+"\nreturn readGrantPage();})()";
                 var readTimer=Stopwatch.StartNew();
                 bool seen=false;
                 while(readTimer.ElapsedMilliseconds<20000){
-                    var output=await pipe.Call("Runtime.evaluate",new D{
+                    var output=await active.Call("Runtime.evaluate",new D{
                         ["expression"]=expression,["contextId"]=context,["awaitPromise"]=false,["returnByValue"]=true,
                         ["silent"]=true,["userGesture"]=false
                     },s,token).ConfigureAwait(false);
@@ -285,12 +306,17 @@ namespace Laniakea {
             }finally{
                 if(!token.IsCancellationRequested){
                     using(var timeout=new CancellationTokenSource(3000)){
-                        try{await pipe.Call("Target.closeTarget",new D{["targetId"]=tab},null,timeout.Token).ConfigureAwait(false);}
+                        try{await active.Call("Target.closeTarget",new D{["targetId"]=tab},null,timeout.Token).ConfigureAwait(false);}
                         catch(ChromePipe.PageError){ /* target already gone */ }
+                        catch(ObjectDisposedException){}
                     }
                 }
             }
         }
-        public void Dispose(){disposed=true;pipe?.Dispose();}
+        public void Dispose(){
+            ChromePipe p;
+            lock(gate){disposed=true;p=pipe;pipe=null;}
+            p?.Dispose();
+        }
     }
 }

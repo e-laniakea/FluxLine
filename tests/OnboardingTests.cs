@@ -60,7 +60,7 @@ namespace Laniakea {
                         await tray.SaveSources(Sources.Google|Sources.Grants,false);
                         tray.Tick();
                         string[] pages={"gemini","notebook","credits","storage","flow","music","colab","usage","limits","billing","studio","build"};
-                        var batch=new[]{"grants"}.Concat(pages).ToArray();
+                        var batch=pages.Concat(new[]{"grants"}).ToArray();
                         Assert(fake.Starts==2&&fake.Closes==2&&fake.Requests.SequenceEqual(batch),"Wrong automatic batch sequence");
                         Assert(!panel.IsChat&&Has("更新于")&&Has("下次 "),"Show latest and scheduled times on Google");
                         Assert(Has("300")&&Has("150")&&Has("250")&&Has("123")&&!Has("点击查询")&&!Has("Antigravity"),"Auto balances or source isolation");
@@ -88,6 +88,18 @@ namespace Laniakea {
 
                         await Measure(panel,show,tray);
                         await IndependentTests.Verify(root,tray,panel,fake,pages,Has);
+
+                        // Simulate real background I/O (ThreadPool continuation) with Google + Grants contending on browserLock.
+                        fake.ExchangeDelayMs=15;
+                        int asyncReqs=fake.Requests.Count;
+                        await tray.SaveSources(Sources.Google|Sources.Grants,false,deploy:true);
+                        tray.Tick();
+                        for(int i=0;i<150&&(panel.Running||panel.GrantBusy);i++)await Task.Delay(25);
+                        fake.ExchangeDelayMs=0;
+                        Assert(!panel.Running&&!panel.GrantBusy&&!Has("网页查询暂时失败")&&Has("461")&&
+                            fake.Starts==fake.Closes&&fake.Requests.Skip(asyncReqs).Contains("grants")&&
+                            pages.All(p=>fake.Requests.Skip(asyncReqs).Contains(p)),
+                            "Concurrent Google + Grants on ThreadPool failed to stay on UI Dispatcher");
 
                         panel.ShowSettings();
                         Assert(Has("数据来源")&&Has("自动刷新")&&Has("账号与常规")&&!Has("高级设置")&&!Has("局域网共享"),

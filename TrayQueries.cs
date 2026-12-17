@@ -13,6 +13,7 @@ namespace Laniakea {
         long NextGrantAt=>CanReadPages&&Enabled.Any(Sources.Grants)&&!settings.Paused&&grantDue!=long.MaxValue?grantDue:0;
         long NextWebAt=>CanReadPages&&Enabled.Any(Sources.Google)&&!settings.Paused&&webDue!=long.MaxValue?webDue:0;
         bool retriedStats;
+        int webFailures;
         CancellationTokenSource chatCancel,cliCancel,webCancel,grantCancel;
         Task chatTask,cliTask,webTask,grantTask;
         string progress="",notice="",chatNotice="",grantNotice="",details="",cliNotice="";
@@ -150,15 +151,16 @@ namespace Laniakea {
                 notice=LoginRequired;Update();return;
             }
             if(manual&&settings.Paused&&group=="common"){
+                webFailures=0;
                 try{settings.Save(Enabled,false);if(Enabled.Any(Sources.Grants)&&!BillingBusy)grantDue=Snapshot.Clock;}
                 catch{window.ShowNote("无法恢复自动刷新");return;}
-            }
+            }else if(manual&&group=="common")webFailures=0;
             webCancel=new CancellationTokenSource();window.ActiveGroup=group;
             webTask=QueryPages(webCancel,group);
         }
         async Task<BrowserMeter.Report> CollectPages(CancellationTokenSource job,string group,bool keepHistory){
             var token=job.Token;
-            await browserLock.WaitAsync(token).ConfigureAwait(false);
+            await browserLock.WaitAsync(token);
             try{
                 using(var session=services.CreateSession()){
                     var meter=new BrowserMeter(store,text=>dispatcher.BeginInvoke(new Action(()=>{
@@ -167,7 +169,7 @@ namespace Laniakea {
                     })),session.Exchange);
                     var pending=meter.Run(token,BrowserMeter.Select(group),keepHistory);
                     visible|=Sources.Google;Update();
-                    return await pending.ConfigureAwait(false);
+                    return await pending;
                 }
             }finally{browserLock.Release();}
         }
@@ -211,14 +213,22 @@ namespace Laniakea {
                 else if(common&&!settings.Paused){
                     long now=Snapshot.Clock;
                     if(report.Refreshed)lastWebAt=(long)J.Num(store.Dashboard(Sources.Google),"lastRun");
-                    long retry=report.Stop=="noBrowser"?60000L:900000L;
-                    webDue=now+(report.Stop==""?settings.WebInterval:Math.Min(retry,settings.WebInterval));
+                    if(report.Stop==""){webFailures=0;webDue=now+settings.WebInterval;}
+                    else{
+                        webFailures++;
+                        long backoff=report.Stop=="noBrowser"?60000L:webFailures==1?60000L:webFailures==2?300000L:900000L;
+                        webDue=now+Math.Min(backoff,settings.WebInterval);
+                    }
                 }
             }catch(Exception){
                 if(quitting||token.IsCancellationRequested)return;
                 if(!common){window.DetailNotice="网页查询失败，请稍后重试";return;}
                 notice="网页查询暂时失败，稍后自动重试";
-                if(!settings.Paused)webDue=Snapshot.Clock+Math.Min(900000L,settings.WebInterval);
+                webFailures++;
+                if(!settings.Paused){
+                    long backoff=webFailures==1?60000L:webFailures==2?300000L:900000L;
+                    webDue=Snapshot.Clock+Math.Min(backoff,settings.WebInterval);
+                }
             }finally{
                 job.Dispose();webCancel=null;progress="";window.ActiveGroup="";Update();
             }
@@ -228,11 +238,11 @@ namespace Laniakea {
             grantNotice="";visible&=~Sources.Grants;store.Forget(Sources.Grants);Update();
             long delay=settings.WebInterval;
             try{
-                await browserLock.WaitAsync(token).ConfigureAwait(false);
+                await browserLock.WaitAsync(token);
                 D result;
                 try{
                     using(var session=services.CreateSession())
-                        result=await GrantUsage.Query(session.Exchange,token).ConfigureAwait(false);
+                        result=await GrantUsage.Query(session.Exchange,token);
                 }finally{browserLock.Release();}
                 token.ThrowIfCancellationRequested();
                 var code=J.Str(result,"status");

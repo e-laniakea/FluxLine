@@ -21,7 +21,7 @@ namespace Laniakea {
                 owner.Closes++;
             }
         }
-        public int Starts,Closes,Chats,Clis,Logins;
+        public int Starts,Closes,Chats,Clis,Logins,ExchangeDelayMs;
         public string Interrupt="",GrantInterrupt="";
         public string Credits="300";
         public string GrantCents="3521";
@@ -35,6 +35,7 @@ namespace Laniakea {
             var page=J.Str(d,"page");Requests.Add(page);
             token.ThrowIfCancellationRequested();
             if(BlockWeb)await Task.Delay(10000,token);
+            if(ExchangeDelayMs>0)await Task.Delay(ExchangeDelayMs,token).ConfigureAwait(false);
             if(page=="grants"){
                 if(GrantInterrupt!="")d["state"]=GrantInterrupt;
                 else{

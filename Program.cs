@@ -25,6 +25,7 @@ namespace Laniakea {
                 return;
             }
             bool silent=Array.Exists(args,s=>string.Equals(s,"--startup",StringComparison.OrdinalIgnoreCase));
+            CleanupLegacyNativeHost();
             using(var mutex=new Mutex(true,@"Local\Laniakea.Tray.v36",out bool first))
             using(var show=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\Laniakea.Tray.v36.Show."+LocalRelease.Current,out bool newChannel)){
                 if(!first){
@@ -45,6 +46,16 @@ namespace Laniakea {
                     }
                 }catch(Exception err){System.Windows.MessageBox.Show("看板启动失败。\n"+err.Message,"Laniakea");}
             }
+        }
+        static void CleanupLegacyNativeHost(){
+            try{
+                using(var hosts=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Google\Chrome\NativeMessagingHosts",true))
+                    hosts?.DeleteSubKeyTree("app.laniakea.quota.v36",false);
+            }catch{}
+            try{
+                string legacyHost=Path.Combine(QuotaProfile.DataDir,"chrome-host.json");
+                if(File.Exists(legacyHost))File.Delete(legacyHost);
+            }catch{}
         }
     }
 }
