@@ -66,9 +66,10 @@ namespace Laniakea {
             var handles=new IntPtr(0x00020002); // PROC_THREAD_ATTRIBUTE_HANDLE_LIST
             string pipes=checked((uint)input.ToInt64()).ToString(CultureInfo.InvariantCulture)+","+
                 checked((uint)output.ToInt64()).ToString(CultureInfo.InvariantCulture);
+            string deElevate=ProcessElevation.IsElevated()?" --do-not-de-elevate":"";
             var cmd=new StringBuilder("\""+exe+"\" --headless=new --remote-debugging-pipe --remote-debugging-io-pipes="+pipes+
                 " --user-data-dir=\""+folder+"\" --no-first-run --no-default-browser-check --disable-background-mode"+
-                " --disable-background-networking --disable-component-update --disable-sync"+
+                " --disable-background-networking --disable-component-update --disable-sync"+deElevate+
                 " --disable-extensions --window-size=1360,930 --mute-audio about:blank");
             IntPtr size=IntPtr.Zero,values=IntPtr.Zero;
             InitializeProcThreadAttributeList(IntPtr.Zero,1,0,ref size);

@@ -24,6 +24,7 @@ namespace Laniakea {
                 }catch{Environment.ExitCode=3;}
                 return;
             }
+            if(ProcessElevation.TryRelaunchUnelevated(args))return;
             bool silent=Array.Exists(args,s=>string.Equals(s,"--startup",StringComparison.OrdinalIgnoreCase));
             CleanupLegacyNativeHost();
             using(var mutex=new Mutex(true,@"Local\Laniakea.Tray.v36",out bool first))

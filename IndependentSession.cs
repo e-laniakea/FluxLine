@@ -57,10 +57,11 @@ namespace Laniakea {
                 case LoginTarget.OpenAI:url=IndependentSession.GrantUrl;break;
                 default:url="https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fgemini.google.com%2Fusage";break;
             }
+            string deElevate=ProcessElevation.IsElevated()?" --do-not-de-elevate":"";
             return new ProcessStartInfo{
                 FileName=path,UseShellExecute=false,WorkingDirectory=DataDir,
                 Arguments="--user-data-dir=\""+Folder+"\" --no-first-run --no-default-browser-check "+
-                    "--disable-extensions --disable-background-mode --new-window "+url
+                    "--disable-extensions --disable-background-mode"+deElevate+" --new-window "+url
             };
         }
         static Process Login(LoginTarget target){

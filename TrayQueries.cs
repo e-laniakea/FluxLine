@@ -193,7 +193,7 @@ namespace Laniakea {
                 if(report.Stop=="login"||report.Stop=="redirected")notice=LoginRequired;
                 else if(report.Stop=="mismatch")notice="账号不一致 · 请到设置里重新登录";
                 else if(report.Stop=="noBrowser"||report.Stop=="timeout"||report.Stop=="network")
-                    notice="网页查询暂时失败，稍后自动重试";
+                    notice=ProcessElevation.IsElevated()?"请以普通用户权限重启看板":"网页查询暂时失败，稍后自动重试";
                 else if(report.Pause)notice="自动刷新已暂停";
                 else if(report.Stop==""&&!report.Complete){
                     var items=J.Obj(report.Save(),"items");
@@ -223,7 +223,7 @@ namespace Laniakea {
             }catch(Exception){
                 if(quitting||token.IsCancellationRequested)return;
                 if(!common){window.DetailNotice="网页查询失败，请稍后重试";return;}
-                notice="网页查询暂时失败，稍后自动重试";
+                notice=ProcessElevation.IsElevated()?"请以普通用户权限重启看板":"网页查询暂时失败，稍后自动重试";
                 webFailures++;
                 if(!settings.Paused){
                     long backoff=webFailures==1?60000L:webFailures==2?300000L:900000L;

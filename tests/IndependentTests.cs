@@ -47,7 +47,15 @@ namespace Laniakea {
                 IndependentSession.GrantUrl+"?a=1",IndependentSession.GrantUrl+"#top",IndependentSession.GrantUrl+"/",
                 IndependentSession.GrantUrl.Replace("https://","http://"),IndependentSession.GrantUrl.Replace("platform.","api.")
             })Assert(!IndependentSession.AllowedGrant(changed),"accepted modified OpenAI grant URL "+changed);
-            Console.WriteLine("OK  headless profile path, fixed quota routes and OpenAI billing boundary validation");
+            Assert(ProcessElevation.BuildArgs(null)=="--no-de-elevate","empty elevation args");
+            Assert(ProcessElevation.BuildArgs(new[]{"--startup","--no-de-elevate","--refresh"})=="--startup --refresh --no-de-elevate",
+                "deduplicate de-elevate guard");
+            Assert(ProcessElevation.BuildArgs(new[]{"C:\\My Folder\\a"})=="\"C:\\My Folder\\a\" --no-de-elevate",
+                "quote spaces in de-elevate args");
+            Assert(!ProcessElevation.TryRelaunchUnelevated(new[]{"--no-de-elevate"}),"guard must prevent relaunch loop");
+            _ = ProcessElevation.IsElevated();
+            _ = ProcessElevation.IsSplitElevated();
+            Console.WriteLine("OK  headless profile path, fixed quota routes, OpenAI billing and elevation guards");
         }
         internal static async Task Verify(string root,Tray tray,Panel panel,TrialServices fake,string[] pages,Func<string,bool> has){
             fake.Credits="461";
