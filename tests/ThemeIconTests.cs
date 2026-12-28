@@ -41,11 +41,11 @@ namespace Laniakea {
                         Math.Abs(actual.B-Mix(src.B,paper.B))>2)
                         throw new Exception("Unexpected edge color at "+n+"px ("+x+","+y+"): "+src+" over "+paper+" produced "+actual);
                     if(actual.ToArgb()==paper.ToArgb())continue;
-                    if((Math.Min(x,n-x-1)<n/6&&Math.Min(y,n-y-1)<n/6) || (x==n/2&&y==n/2))
-                        throw new Exception("Native icon obscured the taskbar, size "+n);
+                    if(Math.Min(x,n-x-1)<n/10&&Math.Min(y,n-y-1)<n/10)
+                        throw new Exception("Native icon obscured the taskbar corner, size "+n);
                     ink++;
                 }
-                if(ink<n*n/8||ink>n*n/2)throw new Exception("Unexpected shape coverage "+ink+" at "+n);
+                if(ink<n*n/8||ink>n*n*3/4)throw new Exception("Unexpected shape coverage "+ink+" at "+n);
                 if(destination!=null)surface.Save(destination,ImageFormat.Png);
             }
         }
@@ -56,23 +56,23 @@ namespace Laniakea {
                 using(var icon=ThemeIcon.Create(n,dark,contrast))
                 using(var wrapper=Icon.FromHandle(icon.Handle))
                 using(var image=wrapper.ToBitmap()){
-                    if(image.Width!=n||image.Height!=n||image.GetPixel(0,0).A!=0||image.GetPixel(n/2,n/2).A!=0)
+                    if(image.Width!=n||image.Height!=n||image.GetPixel(0,0).A!=0||image.GetPixel(n-1,n-1).A!=0)
                         throw new Exception("Invalid "+mode+" tray background at "+n);
                     if(!contrast){
                         CheckCompositing(icon,dark,dark?Color.FromArgb(47,34,32):Color.FromArgb(240,240,240),
                             n==20?Path.Combine(dest,"taskbar-"+mode+".png"):null);
                         CheckCompositing(icon,dark,Color.FromArgb(33,33,33),null);
                     }
-                    bool violet=false,lit=false,ink=false,soft=false;
+                    bool cyan=false,front=false,ink=false,soft=false;
                     for(int x=0;x<n;x++)for(int y=0;y<n;y++){
                         var c=image.GetPixel(x,y);
                         if(c.A==0)continue;
                         if(c.A<255)soft=true;
-                        if(c.B>c.G+55&&c.B>c.R+40&&c.R<149)violet=true;
-                        if(dark?c.R>165&&c.G>165&&c.B>165:c.R>=145&&c.B>c.G+60)lit=true;
+                        if(c.B>c.R+60&&c.G>c.R+30)cyan=true;
+                        if(dark?c.R>200&&c.G>200&&c.B>200:c.R<55&&c.G<55&&c.B<55)front=true;
                         if(c.ToArgb()==SystemColors.WindowText.ToArgb())ink=true;
                     }
-                    if(!soft||(contrast?!ink:!violet||!lit))throw new Exception("Missing "+mode+" tray facets at "+n);
+                    if(!soft||(contrast?!ink:!cyan||!front))throw new Exception("Missing "+mode+" prism star layers at "+n);
                     if(n==64||n==20)
                         image.Save(Path.Combine(dest,"icon-"+mode+(n==20?"20":"")+".png"),ImageFormat.Png);
                 }

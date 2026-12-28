@@ -199,6 +199,16 @@ namespace Laniakea {
                 Fill=fill?B(color):null});
             return new Viewbox{Width=size,Height=size,Child=c,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center};
         }
+        FrameworkElement BrandMark(double size=18){
+            const string backD="M53.6 17.8 Q55.0 14.0 56.4 17.8 L62.1 33.1 Q63.8 37.9 68.9 38.1 L85.2 38.7 Q89.2 38.9 86.0 41.4 L73.3 51.5 Q69.3 54.6 70.6 59.5 L75.1 75.2 Q76.2 79.1 72.8 76.9 L59.2 67.8 Q55.0 65.0 50.8 67.8 L37.2 76.9 Q33.8 79.1 34.9 75.2 L39.4 59.5 Q40.7 54.6 36.7 51.5 L24.0 41.4 Q20.8 38.9 24.8 38.7 L41.1 38.1 Q46.2 37.9 47.9 33.1 Z";
+            const string frontD="M43.6 22.8 Q45.0 19.0 46.4 22.8 L52.1 38.1 Q53.8 42.9 58.9 43.1 L75.2 43.7 Q79.2 43.9 76.0 46.4 L63.3 56.5 Q59.3 59.6 60.6 64.5 L65.1 80.2 Q66.2 84.1 62.8 81.9 L49.2 72.8 Q45.0 70.0 40.8 72.8 L27.2 81.9 Q23.8 84.1 24.9 80.2 L29.4 64.5 Q30.7 59.6 26.7 56.5 L14.0 46.4 Q10.8 43.9 14.8 43.7 L31.1 43.1 Q36.2 42.9 37.9 38.1 Z";
+            if(!icons.TryGetValue("brand_b",out var gb)){gb=Geometry.Parse(backD);gb.Freeze();icons["brand_b"]=gb;}
+            if(!icons.TryGetValue("brand_f",out var gf)){gf=Geometry.Parse(frontD);gf.Freeze();icons["brand_f"]=gf;}
+            var c=new Canvas{Width=100,Height=100};
+            c.Children.Add(new Path{Data=gb,Fill=B(Accent),Opacity=0.62});
+            c.Children.Add(new Path{Data=gf,Fill=B(Ink)});
+            return new Viewbox{Width=size,Height=size,Child=c,HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center};
+        }
 
         Border Button(UIElement content,string description,Action run,PanelTone? bg=null,CornerRadius? radius=null){
             var normal=bg.HasValue?B(bg.Value):Brushes.Transparent;
@@ -407,8 +417,8 @@ namespace Laniakea {
                 pill.Child=sp;
                 Put(row,pill);
             }else{
-                var brand=Row(50,22,-1);
-                Put(brand,Glyph("gemini",activeTab=="claude"?ClaudeTone:Accent,15));
+                var brand=Row(50,24,-1);
+                Put(brand,BrandMark(18));
                 string title=activeTab=="claude"?"Claude":activeTab=="chatgpt"?"ChatGPT":"Laniakea";
                 Put(brand,Txt(title,13.5,Ink,true),1);
                 Put(row,brand);

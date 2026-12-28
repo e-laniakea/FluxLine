@@ -354,6 +354,7 @@ namespace Laniakea {
             menu.PairItem.Enabled=menu.SettingsItem.Enabled=!changing&&!SigningIn;
             menu.PairItem.Available=settings.Configured&&Enabled!=Sources.None;
 
+            window.Running=GoogleBusy;
             if(strip.IsVisible)strip.UpdateStrip(data,Enabled,Busy);
             if(!opening&&!window.IsVisible)return;
             if(window.Configuring)return;

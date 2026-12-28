@@ -1,13 +1,13 @@
-# Laniakea 云端看板部署指南（3.6.13）
+# Laniakea 云端看板部署指南（3.6.14）
 
 每位使用者在自己的 Cloudflare 账户下部署一份独立服务，不需要自购域名或开放路由器端口。电脑负责抓取并加密上传快照，手机通过 5G 或 Wi-Fi 查看并可请求立即刷新。
 
 ## 第一次使用
 
-1. 从 GitHub Releases 下载 **Laniakea-3.6.13-Cloud-win-x64.zip**，校验同版本 `.sha256` 清单并完整解压到本地固定目录。
+1. 从 GitHub Releases 下载 **Laniakea-3.6.14-Cloud-win-x64.zip**，校验同版本 `.sha256` 清单并完整解压到本地固定目录。
 2. 确认 Windows x64 系统具备 .NET Framework 4.8 与 PowerShell 5.1，并已在自己的 Cloudflare 账户 Workers & Pages 开启 [workers.dev 子域](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)。
 3. 右键托盘图标退出旧版，双击 **开始部署.cmd**。若本机缺少 Node.js x64 22.19+ / npm，脚本会自动从官网下载官方便携版 Node.js 24 并通过内置 SHA-256 校验，再准备固定版本 Wrangler 4.173.1，无需管理员权限或修改系统 PATH。
-4. 在浏览器完成 Wrangler OAuth 授权后等待部署完成。部署结束会自动拉起新版看板，右键托盘图标选 **手机配对**（或在「⚙ 设置 → 手机配对」进入）并用 Android 3.6.13 客户端扫码即可完成绑定。
+4. 在浏览器完成 Wrangler OAuth 授权后等待部署完成。部署结束会自动拉起新版看板，右键托盘图标选 **手机配对**（或在「⚙ 设置 → 手机配对」进入）并用 Android 3.6.14 客户端扫码即可完成绑定。
 
 直接使用仓库源码构建时，需安装 Visual Studio Build Tools（.NET 桌面开发 + .NET Framework 4.8 目标包），部署脚本会自动调用 `npm.cmd run pack:exe` 编译桌面端。
 

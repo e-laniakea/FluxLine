@@ -124,9 +124,9 @@ namespace Laniakea {
             footer.Height=hasActionButtons?74:18;
             header.Children.Clear();footer.Children.Clear();body.Children.Clear();
             scroll.ScrollToTop();
-            bool showGemini=main&&welcome;
-            var top=Put(header,Row(44,showGemini?24:34,-1,0));
-            if(showGemini)Put(top,Glyph("gemini",Accent,17));
+            bool showBrand=main&&welcome;
+            var top=Put(header,Row(44,showBrand?26:34,-1,0));
+            if(showBrand)Put(top,BrandMark(19));
             else Put(top,ActionIcon("back",main?"返回看板":"返回上一页",SetupBack));
             string title=main?(welcome?"欢迎使用 Laniakea":"设置"):target==SetupPage.Cloud?"手机配对":
                 target==SetupPage.StopSync?"停止手机同步":"清空本地数据";

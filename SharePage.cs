@@ -19,9 +19,9 @@ namespace Laniakea {
 <meta http-equiv=""Content-Security-Policy"" content=""default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"">
 <title>额度看板 · Laniakea</title>";
         const string Style=@"<style>
-:root{color-scheme:light dark;--bg:#F5F5F7;--card:#FFFFFF;--tile:#F2F2F5;--rail:#E4E4E7;--line:#E5E5EA;--ink:#18181B;--sub:#52525B;--sky:#0284C7;--mint:#059669;--amber:#D97706;--face:#987ae8;--fold:#582cc0}
+:root{color-scheme:light dark;--bg:#F5F5F7;--card:#FFFFFF;--tile:#F2F2F5;--rail:#E4E4E7;--line:#E5E5EA;--ink:#18181B;--sub:#52525B;--sky:#0284C7;--mint:#059669;--amber:#D97706;--face:#18181B;--fold:#38BDF8;--fold-a:.68}
 @media(prefers-color-scheme:dark){
-:root{--bg:#121215;--card:#1C1C20;--tile:#242429;--rail:#2E2E36;--line:#2C2C33;--ink:#F4F4F5;--sub:#A1A1AA;--sky:#38BDF8;--mint:#34D399;--amber:#FBBF24;--face:#f1f4ff;--fold:#8d5df6}}
+:root{--bg:#121215;--card:#1C1C20;--tile:#242429;--rail:#2E2E36;--line:#2C2C33;--ink:#F4F4F5;--sub:#A1A1AA;--sky:#38BDF8;--mint:#34D399;--amber:#FBBF24;--face:#F8FAFC;--fold:#38BDF8;--fold-a:.56}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,'Segoe UI','PingFang SC','Microsoft YaHei UI',sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;overflow-wrap:anywhere}
 .wrap{max-width:1016px;margin:auto;padding:24px 22px 42px}
@@ -80,13 +80,10 @@ footer{text-align:center;margin-top:22px}
 @media(print){:root{--bg:white;--card:white;--ink:black;--sub:#444}article{break-inside:avoid}.models{overflow:visible;max-height:none}}
 </style></head><body><div class='wrap'><header><h1>";
         static string Star(){
-            var s=new StringBuilder("<svg viewBox='0 0 100 100' aria-hidden='true'>");
-            for(int k=0;k<5;k++){
-                s.Append("<g transform='rotate(").Append(k*72).Append(" 50 54)'>")
-                    .Append("<path fill='var(--face)' d='M50 9 40.4 38 50 45Z'/>")
-                    .Append("<path fill='var(--fold)' d='M50 9 59.6 38 50 45Z'/></g>");
-            }
-            return s.Append("</svg>").ToString();
+            return "<svg viewBox='0 0 100 100' aria-hidden='true'>"
+                +"<path fill='var(--fold)' fill-opacity='var(--fold-a)' d='M53.6 17.8 Q55.0 14.0 56.4 17.8 L62.1 33.1 Q63.8 37.9 68.9 38.1 L85.2 38.7 Q89.2 38.9 86.0 41.4 L73.3 51.5 Q69.3 54.6 70.6 59.5 L75.1 75.2 Q76.2 79.1 72.8 76.9 L59.2 67.8 Q55.0 65.0 50.8 67.8 L37.2 76.9 Q33.8 79.1 34.9 75.2 L39.4 59.5 Q40.7 54.6 36.7 51.5 L24.0 41.4 Q20.8 38.9 24.8 38.7 L41.1 38.1 Q46.2 37.9 47.9 33.1 Z'/>"
+                +"<path fill='var(--face)' d='M43.6 22.8 Q45.0 19.0 46.4 22.8 L52.1 38.1 Q53.8 42.9 58.9 43.1 L75.2 43.7 Q79.2 43.9 76.0 46.4 L63.3 56.5 Q59.3 59.6 60.6 64.5 L65.1 80.2 Q66.2 84.1 62.8 81.9 L49.2 72.8 Q45.0 70.0 40.8 72.8 L27.2 81.9 Q23.8 84.1 24.9 80.2 L29.4 64.5 Q30.7 59.6 26.7 56.5 L14.0 46.4 Q10.8 43.9 14.8 43.7 L31.1 43.1 Q36.2 42.9 37.9 38.1 Z'/>"
+                +"</svg>";
         }
 
         internal static string Render(Snapshot snap,Sources enabled){

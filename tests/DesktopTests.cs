@@ -50,19 +50,20 @@ namespace Laniakea {
                 using(var native=System.Drawing.Icon.FromHandle(icon.Handle))
                 using(var image=native.ToBitmap()){
                     if(image.Width!=size||image.Height!=size||image.GetPixel(0,0).A!=0
-                        ||image.GetPixel(size/2,size/2).A!=0)
+                        ||image.GetPixel(size-1,size-1).A!=0)
                         throw new Exception("Icon dimensions or background at "+size+"px, actual "+image.Size);
-                    bool purple=false,white=false;
+                    bool cyan=false,white=false;
                     for(int i=0;i<size;i++)for(int j=0;j<size;j++){
                         var c=image.GetPixel(i,j);
-                        if(c.B>c.G+65&&c.B>c.R+40)purple=true;
-                        if(c.R>165&&c.G>165&&c.B>165)white=true;
+                        if(c.A==0)continue;
+                        if(c.B>c.R+60&&c.G>c.R+30)cyan=true;
+                        if(c.R>200&&c.G>200&&c.B>200)white=true;
                     }
-                    if(!purple||!white)throw new Exception("Missing star facets "+size);
+                    if(!cyan||!white)throw new Exception("Missing prism star layers "+size);
                     image.Save(Path.Combine(dest,"star"+size+".png"),ImageFormat.Png);
                 }
             }
-            Console.WriteLine("OK  star (9 sizes, transparent center and edges)");
+            Console.WriteLine("OK  prism offset star (9 sizes, transparent corners and soft edges)");
         }
         internal static IEnumerable<DependencyObject> Tree(DependencyObject node){
             yield return node;
