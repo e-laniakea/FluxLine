@@ -57,22 +57,28 @@ namespace Laniakea {
                         show.Set();tray.Tick();
                         Assert(Has("2 个启用 · 3 个暂停")&&!panel.ChatBusy,"Supplementary counts not visible after reopening");
 
-                        await tray.SaveSources(Sources.Google|Sources.Grants,false);
+                        await tray.SaveSources(Sources.Google|Sources.Grants|Sources.Claude,false);
                         tray.Tick();
-                        string[] pages={"gemini","notebook","credits","storage","flow","music","colab","usage","limits","billing","studio","build"};
+                        string[] pages={"gemini","notebook","credits","storage","flow","music","colab"};
                         var batch=pages.Concat(new[]{"grants"}).ToArray();
-                        Assert(fake.Starts==2&&fake.Closes==2&&fake.Requests.SequenceEqual(batch),"Wrong automatic batch sequence");
+                        Assert(fake.Starts==2&&fake.Closes==2&&fake.Claudes==1&&fake.Requests.SequenceEqual(batch),"Wrong fast automatic batch sequence");
+                        Click("切换到总览");
+                        Assert(panel.IsOverview&&Has("多平台总览")&&Has("Claude")&&Has("Google")&&Has("ChatGPT"),"Overview tab must show all enabled platforms");
+                        Click("查看 Claude 详情");
+                        Assert(panel.IsClaude&&Has("Claude Code 额度")&&Has("Max 20x")&&Has("36%")&&Has("78%"),"Claude tab failed to render");
+                        Click("切换到 Google");
                         Assert(!panel.IsChat&&Has("更新于")&&Has("下次 "),"Show latest and scheduled times on Google");
                         Assert(Has("300")&&Has("150")&&Has("250")&&Has("123")&&!Has("点击查询")&&!Has("Antigravity"),"Auto balances or source isolation");
 
+                        int beforeDetails=fake.Requests.Count;
                         Click("其他额度 · 查看详情");
-                        Assert(Has("0.25 美元")&&Has("480 次")&&Has("85%")&&fake.Requests.Count==batch.Length,
-                            "Studio balances must be ready before opening details");
+                        Click("查询 AI Studio 与 Cloud 赠金 · 3 页");
+                        Assert(Has("0.25 美元")&&Has("480 次")&&Has("85%")&&fake.Requests.Skip(beforeDetails).SequenceEqual(new[]{"billing","studio","build"}),
+                            "On-demand Studio balances failed");
                         Click("返回");Click("Gemini API · 查看详情");
-                        Assert(Has("Example model")&&Has("5 次请求")&&fake.Requests.Count==batch.Length,
-                            "Project usage and models should already be available before manual refresh");
+                        int beforeProj=fake.Requests.Count;
                         Click("查询当前项目请求数和模型限额 · 2 页");
-                        Assert(fake.Requests.Skip(batch.Length).SequenceEqual(new[]{"usage","limits"})&&Has("Example model"),"On-demand Studio");
+                        Assert(fake.Requests.Skip(beforeProj).SequenceEqual(new[]{"usage","limits"})&&Has("Example model")&&Has("5 次请求"),"On-demand Studio project");
                         Click("返回");Click("切换到 ChatGPT");
                         Assert(Has("$35.21")&&!Has("70%"),"Automatic grant must already be displayed on ChatGPT tab");
                         Click("查询当前组织赠金");
@@ -96,10 +102,12 @@ namespace Laniakea {
                         tray.Tick();
                         for(int i=0;i<150&&(panel.Running||panel.GrantBusy);i++)await Task.Delay(25);
                         fake.ExchangeDelayMs=0;
-                        Assert(!panel.Running&&!panel.GrantBusy&&!Has("网页查询暂时失败")&&Has("461")&&
+                        Assert(!panel.Running&&!panel.GrantBusy&&!Has("网页查询暂时失败")&&
                             fake.Starts==fake.Closes&&fake.Requests.Skip(asyncReqs).Contains("grants")&&
                             pages.All(p=>fake.Requests.Skip(asyncReqs).Contains(p)),
                             "Concurrent Google + Grants on ThreadPool failed to stay on UI Dispatcher");
+                        Click("切换到 Google");
+                        Assert(Has("461"),"Concurrent Google credits missing");
 
                         panel.ShowSettings();
                         Assert(Has("数据来源")&&Has("自动刷新")&&Has("账号与常规")&&!Has("高级设置")&&!Has("局域网共享"),
@@ -128,9 +136,17 @@ namespace Laniakea {
                         Click("Codex 来源");
                         for(int i=0;i<20&&new Preferences(root).Enabled.Any(Sources.Codex);i++)await Task.Delay(25);
                         Assert(!new Preferences(root).Enabled.Any(Sources.Codex)&&panel.Configuring,"Toggling source off must persist and stay on settings");
-                        Click("刷新间隔 60 分钟");
-                        for(int i=0;i<20&&new Preferences(root).IntervalMinutes!=60;i++)await Task.Delay(25);
-                        Assert(new Preferences(root).IntervalMinutes==60&&panel.Configuring,"Segmented interval pill did not persist");
+                        Click("刷新间隔 30 分钟");
+                        for(int i=0;i<20&&new Preferences(root).IntervalMinutes!=30;i++)await Task.Delay(25);
+                        Assert(new Preferences(root).IntervalMinutes==30&&panel.Configuring,"Segmented interval pill did not persist");
+                        Click("桌面悬浮条");
+                        Assert(new Preferences(root).StripVisible,"Strip toggle did not persist");
+                        Click("桌面悬浮条");
+                        Assert(!new Preferences(root).StripVisible,"Strip toggle off did not persist");
+                        Click("预警与重置通知");
+                        Assert(!new Preferences(root).AlertsEnabled,"Alerts toggle did not persist");
+                        Click("预警与重置通知");
+                        Assert(new Preferences(root).AlertsEnabled,"Alerts toggle on did not persist");
 
                         int beforeLoginReqs=fake.Requests.Count;
                         Click("登录与换号");
@@ -162,7 +178,7 @@ namespace Laniakea {
                         Click("稍后配置");int n=fake.Requests.Count;tray.Tick();
                         Assert(Has("选择数据来源")&&fake.Chats==beforePostponeChats&&fake.Clis==0&&fake.Requests.Count==n,"Postpone must disable all sources");
 
-                        Console.WriteLine("OK  welcome, Codex only, 12 web pages + grants, detail routes, single-layer settings, logins, reset and postpone");
+                        Console.WriteLine("OK  welcome, Codex only, Overview/Claude/Strip/Alerts, fast 7-page web + grants, detail routes, single-layer settings, logins, reset and postpone");
                         await Tray.TestBackground(parent);
                         code=0;
                     }catch(Exception ex){Console.Error.WriteLine(ex);}

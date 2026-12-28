@@ -13,10 +13,11 @@ namespace Laniakea {
                 !DesktopTheme.Resolve(0,null,false,false,16).ShellDark||DesktopTheme.Resolve(null,null,false,false,16).AppDark)
                 throw new Exception("Unexpected Windows menu theme preference");
             using(var menu=new TrayMenu()){
-                if(menu.Items.Count!=6||menu.Items[0]!=menu.OpenItem||menu.OpenItem.Text!="打开看板"||
+                if(menu.Items.Count!=7||menu.Items[0]!=menu.OpenItem||menu.OpenItem.Text!="打开看板"||
                    menu.Items[1]!=menu.RefreshItem||menu.RefreshItem.Text!="立即刷新"||
-                   menu.Items[2]!=menu.PairItem||menu.PairItem.Text!="手机配对"||menu.Items[3]!=menu.SettingsItem||
-                   menu.SettingsItem.Text!="设置"||!(menu.Items[4] is ToolStripSeparator)||menu.Items[5]!=menu.ExitItem||
+                   menu.Items[2]!=menu.StripItem||menu.StripItem.Text!="桌面悬浮条"||
+                   menu.Items[3]!=menu.PairItem||menu.PairItem.Text!="手机配对"||menu.Items[4]!=menu.SettingsItem||
+                   menu.SettingsItem.Text!="设置"||!(menu.Items[5] is ToolStripSeparator)||menu.Items[6]!=menu.ExitItem||
                    menu.ExitItem.Text!="退出")throw new Exception("Unexpected tray commands");
                 if(menu.ShowImageMargin||menu.ShowCheckMargin)throw new Exception("Unexpected menu gutter");
                 foreach(bool dark in new[]{true,false}){

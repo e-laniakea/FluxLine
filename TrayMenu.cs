@@ -7,6 +7,7 @@ namespace Laniakea {
     internal sealed class TrayMenu : ContextMenuStrip {
         internal ToolStripItem OpenItem {get;}
         internal ToolStripItem RefreshItem {get;}
+        internal ToolStripItem StripItem {get;}
         internal ToolStripItem PairItem {get;}
         internal ToolStripItem SettingsItem {get;}
         internal ToolStripItem ExitItem {get;}
@@ -19,6 +20,7 @@ namespace Laniakea {
             OpenItem=Items.Add("打开看板");
             OpenItem.Font=new Font(Font,FontStyle.Bold);
             RefreshItem=Items.Add("立即刷新");
+            StripItem=Items.Add("桌面悬浮条");
             PairItem=Items.Add("手机配对");
             SettingsItem=Items.Add("设置");
             Items.Add(new ToolStripSeparator());

@@ -55,15 +55,18 @@ namespace Laniakea {
             string rightText=valid?(stale?"~":"")+Snapshot.Num(Math.Round(left,2))+"%":expired?"已到期":ChatBusy?"查询中":"—";
             Put(top,Txt(rightText,15,valid?color:expired?Amber:Dim,true),1,true);
             stack.Children.Add(top);
-            var track=BarTrack(valid?left:-1,color,5);track.Margin=M(0,6,0,5);
-            stack.Children.Add(track);
             double reset=row!=null?J.Num(row,"resetAt"):0;
-            string subLeft=valid?"已用 "+Snapshot.Num(Math.Round(used,2))+"%":expired?"已过重置时间，等待更新":ChatBusy?"正在读取额度":"暂无读数";
+            int mins=row!=null?J.Int(row,"minutes"):0;
+            double pace=valid&&!stale?QuotaAlerts.PaceMark(reset,mins,data.Now):-1;
+            string pHint=valid&&!stale?QuotaAlerts.PaceHint(left,reset,mins,data.Now):"";
+            var track=BarTrack(valid?left:-1,color,5,pace);track.Margin=M(0,pace>0?4:6,0,pace>0?3:5);
+            stack.Children.Add(track);
+            string subLeft=valid?"已用 "+Snapshot.Num(Math.Round(used,2))+"%"+(pHint!=""?" · "+pHint:""):expired?"已过重置时间，等待更新":ChatBusy?"正在读取额度":"暂无读数";
             string subRight=valid&&reset>0?RelativeReset(reset,data.Now):"";
             var sub=Row(18,-1,0);
-            Put(sub,Txt(subLeft,11,Dim));
+            Put(sub,Txt(subLeft,11,pHint.Contains("偏快")?Amber:Dim));
             if(subRight!="")Put(sub,Txt(subRight,11,Dim),1,true);
-            if(reset>0)stack.ToolTip="重置时间  "+Snapshot.Local(reset,"MM/dd HH:mm");
+            if(reset>0)stack.ToolTip="重置时间  "+Snapshot.Local(reset,"MM/dd HH:mm")+(pHint!=""?"\n节奏  "+pHint:"");
             stack.Children.Add(sub);
             return stack;
         }
@@ -206,11 +209,14 @@ namespace Laniakea {
                     Put(info,Txt(LimitName(row),12.5,Ink,true));
                     Put(info,Txt("剩余 "+Remaining(row,stale),12.5,expired?Dim:color,true),1,true);
                     item.Children.Add(info);
-                    var bar=BarTrack(expired?0:left,color,5);bar.Margin=M(0,5,0,4);
-                    item.Children.Add(bar);
                     var reset=J.Num(row,"resetAt");
+                    int mins=J.Int(row,"minutes");
+                    double pace=!expired&&!stale?QuotaAlerts.PaceMark(reset,mins,data.Now):-1;
+                    string pHint=!expired&&!stale?QuotaAlerts.PaceHint(left,reset,mins,data.Now):"";
+                    var bar=BarTrack(expired?0:left,color,5,pace);bar.Margin=M(0,pace>0?3:5,0,pace>0?2:4);
+                    item.Children.Add(bar);
                     item.Children.Add(Txt(expired?"已过重置时间，等待更新":
-                        "已用 "+Snapshot.Num(J.Num(row,"used"))+"%"+(reset>0?" · "+Snapshot.Local(reset,"MM/dd HH:mm")+" 重置":""),11,Dim));
+                        "已用 "+Snapshot.Num(J.Num(row,"used"))+"%"+(pHint!=""?" · "+pHint:"")+(reset>0?" · "+Snapshot.Local(reset,"MM/dd HH:mm")+" 重置":""),11,Dim));
                     return (UIElement)item;
                 }).ToArray();
                 body.Children.Add(CardGroup(items));

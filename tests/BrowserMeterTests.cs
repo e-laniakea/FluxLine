@@ -137,7 +137,7 @@ namespace Laniakea {
                     if(selected&&challenge!="")answer["state"]=challenge;
                     return J.Json(answer);
                 });
-                return meter.Run(CancellationToken.None,BrowserMeter.Select("common")).GetAwaiter().GetResult();
+                return meter.Run(CancellationToken.None,BrowserMeter.Select("all")).GetAwaiter().GetResult();
             }
             if(!Check("","").Complete||!Read().Web("cloudGrant").Valid)throw new Exception("Missing initial billing data");
             if(!Check("billing","slow").Complete||browser.Requests.Count!=13||browser.Requests.Last()!="billing"||!Read().Web("cloudGrant").Valid)
@@ -175,13 +175,18 @@ namespace Laniakea {
                 });
                 return meter.Run(CancellationToken.None,BrowserMeter.Select(group)).GetAwaiter().GetResult();
             }
-            var all=Run("common");
+            var all=Run("all");
             var auto=new Snapshot(store.Snapshot(),Snapshot.Clock);
             if(!all.Complete||!all.HomeReady||!all.Refreshed||all.Attempted!=12||
                 !browser.Requests.SequenceEqual(new[]{"gemini","notebook","credits","storage","flow","music","colab","usage","limits","billing","studio","build"})||
                 auto.Rows.Length!=1||J.Int(auto.Project("usage"),"total")!=5||auto.Web("cloudGrant").Text!="0.25"||
                 auto.Web("studio").Text!="480"||auto.Web("studioBuild").Text!="85%")
-                throw new Exception("Missing scheduled home, project or Studio readings: "+all.Summary);
+                throw new Exception("Missing full 12-page readings: "+all.Summary);
+            browser.Requests.Clear();
+            var fast=Run("common");
+            if(!fast.Complete||!fast.HomeReady||!fast.Refreshed||fast.Attempted!=7||
+                !browser.Requests.SequenceEqual(new[]{"gemini","notebook","credits","storage","flow","music","colab"}))
+                throw new Exception("Fast common batch must query only the 7 home pages: "+fast.Summary);
             if(!Run("project").Complete)throw new Exception("Missing project details");
             var before=store.Snapshot();
             if(new Snapshot(before,Snapshot.Clock).Rows.Length!=1)throw new Exception("Missing initial project row");

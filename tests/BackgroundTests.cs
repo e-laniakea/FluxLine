@@ -26,21 +26,21 @@ namespace Laniakea {
                 tray.Tick();
                 await Task.Delay(850);
                 tray.Tick();
-                if(fake.Requests.Count!=12||fake.Starts!=1||fake.Clis!=1||tray.window.IsVisible)
+                if(fake.Requests.Count!=7||fake.Starts!=1||fake.Clis!=1||tray.window.IsVisible)
                     throw new Exception("Expected silent query, pages="+fake.Requests.Count+" starts="+fake.Starts+" CLI="+fake.Clis);
                 await tray.SaveSources(Sources.Agy,false);
                 tray.CloudTick();
                 if(clears!=1||uploads!=0)throw new Exception("Old board was not cleared before publishing");
                 tray.CloudTick();
                 tray.CloudTick();
-                if(fake.Clis!=2||fake.Requests.Count!=12||tray.window.IsVisible)throw new Exception("Missing, duplicate or disabled quota request");
+                if(fake.Clis!=2||fake.Requests.Count!=7||tray.window.IsVisible)throw new Exception("Missing, duplicate or disabled quota request");
                 tray.cloudChanged=0;tray.cloudNext=0;
                 tray.CloudTick();
                 if(uploads!=1)throw new Exception("Missing automatic upload");
                 await tray.SaveSources(Sources.Google,true);
                 tray.CloudTick();tray.CloudTick();
                 tray.Tick();
-                if(fake.Requests.Count!=12)throw new Exception("Paused source resumed");
+                if(fake.Requests.Count!=7)throw new Exception("Paused source resumed");
                 tray.ClearCloud(true);
                 tray.CloudTick();tray.CloudTick();
                 if(!tray.cloudPaused||tray.refill||uploads!=1||fake.Clis!=2)throw new Exception("Cloud pause ignored");

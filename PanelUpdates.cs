@@ -32,11 +32,18 @@ namespace Laniakea {
         }
         void Draw(bool resetScroll=false){
             if(data==null||Configuring)return;
-            string layout=chat+":"+page+":"+EnabledSources;
+            string layout=activeTab+":"+page+":"+EnabledSources;
             bool changed=layoutKey!=layout||resetScroll;
             var focused=changed?null:Keyboard.FocusedElement as UIElement;
             string focus=focused!=null&&focused.IsDescendantOf(this)?AutomationProperties.GetName(focused):"";
-            string key=layout+(chat?ChatUsage.Badge(ChatData)+ChatHint+ChatBusy+GrantBusy:
+            string miniKey=
+                Math.Round(data.GoogleRemaining(EnabledSources,out _),0)+","+
+                Math.Round(data.ChatRemaining(EnabledSources,out _),0)+","+
+                Math.Round(data.ClaudeRemaining(EnabledSources,out _),0);
+            string key=layout+":"+miniKey+":"+(
+                activeTab=="overview"?AnyBusy.ToString():
+                activeTab=="claude"?ClaudeBusy+":"+ClaudeDue+":"+ClaudeNotice:
+                activeTab=="chatgpt"?ChatUsage.Badge(ChatData)+ChatHint+ChatBusy+GrantBusy:
                 data.DisplayName+progress+notice+WebDetails+WebPaused+Running+data.Last+":"+next);
             if(changed||key!=headerKey){Header();headerKey=key;}
             if(changed){
@@ -57,7 +64,9 @@ namespace Laniakea {
             else if(page==1)Section(J.Json(J.Obj(data.Raw,"apiProject"))+onlyAvailable+ActiveGroup+progress+notice+WebPaused+data.Now/60000,Project);
             else if(page==2)Section(J.Json(J.Obj(data.Raw,"web"))+J.Json(J.Obj(data.Raw,"webState"))+ActiveGroup+progress+notice+WebPaused+data.Now/60000,More);
             else if(page>=7)Section(page==7?GrantKey():ChatKey(),ChatDetails);
-            else if(chat)Chat();
+            else if(activeTab=="overview")Overview();
+            else if(activeTab=="claude")ClaudeView();
+            else if(activeTab=="chatgpt")Chat();
             else{
                 GoogleStatus();
                 Home();

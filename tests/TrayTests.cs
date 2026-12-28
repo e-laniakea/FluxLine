@@ -17,6 +17,15 @@ namespace Laniakea {
                 new D{["issued"]=SampleDay(at,-14),["expires"]=SampleDay(at,2),["cents"]=3521,["total"]=5000}
             }
         };
+        static D SampleClaude(long at)=>new D{
+            ["at"]=at,["status"]="ok",["plan"]="max_20x",
+            ["windows"]=new[]{
+                new D{["id"]="5h",["used"]=64.0,["minutes"]=300,["resetAt"]=at+195*60000L},
+                new D{["id"]="week",["used"]=22.0,["minutes"]=10080,["resetAt"]=at+4*86400000L},
+                new D{["id"]="sonnet",["used"]=14.0,["minutes"]=10080,["resetAt"]=at+4*86400000L}
+            },
+            ["extra"]=new D{["enabled"]=true,["used"]=1250.0,["limit"]=5000.0,["currency"]="USD"}
+        };
         static D SampleChat(long at)=>new D{
             ["at"]=at,["status"]="ok",["plan"]="pro",["balance"]=10,["resets"]=1,
             ["tasks"]=new D{["active"]=2,["paused"]=3,["at"]=at},
@@ -37,7 +46,7 @@ namespace Laniakea {
             Directory.CreateDirectory(root);
             try{
                 if(args.Contains("--cloud-smoke"))return CloudSmoke.Run(root);
-                TaskCountsTests.Run();CodexClientTests.Run();AccountLabelTests.Run();AgyTests.Run();WebReadingsTests.Run();TrayStoreTests.Run(root);
+                TaskCountsTests.Run();CodexClientTests.Run();AccountLabelTests.Run();AgyTests.Run();WebReadingsTests.Run();TrayStoreTests.Run(root);ClaudeAndAlertTests.Run(root);
                 var mock=new D{["lastRun"]=Snapshot.Clock,["webState"]=new D{["gemini5"]="ok",["geminiWeek"]="ok"},["web"]=new D{
                     ["gemini5"]=new D{["used"]=18,["limit"]=100,["unit"]="%",["at"]=Snapshot.Clock},
                     ["geminiWeek"]=new D{["used"]=7,["limit"]=100,["unit"]="%",["at"]=Snapshot.Clock}}};
@@ -90,10 +99,11 @@ namespace Laniakea {
                 // Use synthetic readings only for isolated previews. Never mix them into live or cached captures.
                 if(!live&&!args.Contains("--cache")&&!args.Contains("--agy-live")){
                     var mockLink=new TrialServices();
-                    new BrowserMeter(store,_=>{},mockLink.Exchange).Run(CancellationToken.None,BrowserMeter.Select("common")).GetAwaiter().GetResult();
+                    new BrowserMeter(store,_=>{},mockLink.Exchange).Run(CancellationToken.None,BrowserMeter.Select("all")).GetAwaiter().GetResult();
                     snap=new Snapshot(store.Snapshot(),Snapshot.Clock);snap.Raw["displayName"]="林晓";
                     snap.Raw["agy"]=AgyUsage.Parse("Gemini Models\tWeekly Limit Remaining\t94%\nGemini Models\tFive Hour Limit Remaining\t81%\nClaude and GPT models\tWeekly Limit Remaining\t63%\nClaude and GPT models\tFive Hour Limit Remaining\t97%");
                     snap.Raw["chatgpt"]=SampleChat(snap.Now);
+                    snap.Raw["claude"]=SampleClaude(snap.Now);
                     snap.Raw["grants"]=SampleGrants(snap.Now);
                     File.WriteAllText(Path.Combine(dest,"Laniakea-demo.html"),SharePage.Render(snap,Sources.All)
                         .Replace("云端快照","演示数据"));
@@ -106,6 +116,7 @@ namespace Laniakea {
                     p.Login=new LoginStart(exe,()=>Microsoft.Win32.Registry.GetValue(run,"Laniakea.Tray.v36",null) as string,
                         _=>{throw new InvalidOperationException("Capture is read only");});
                 }
+                p.SelectTab("google");
                 p.UpdateView(snap,false,"","",snap.Due);
                 p.FitHeight();
                 Action<string> capture=name=>{
@@ -133,13 +144,38 @@ namespace Laniakea {
                 p.Navigate(1);capture("limits-light");
                 p.SetTheme(true,false);p.Navigate(0);capture("tray-restored");
                 p.SetTheme(false,true);capture("tray-contrast");p.SetTheme(true,false);
-                var env=new SetupInfo{Codex=true,Agy=true,Chrome=true,Profile=false};
+
+                p.SelectTab("overview");capture("overview");
+                p.SetTheme(false,false);capture("overview-light");p.SetTheme(true,false);
+                p.SelectTab("claude");capture("claude");
+                p.SetTheme(false,false);capture("claude-light");p.SetTheme(true,false);
+
+                var strip=new StripWindow();
+                Action<string,bool> captureStrip=(name,dark)=>{
+                    strip.SetTheme(dark,false);
+                    strip.UpdateStrip(snap,Sources.All,false);
+                    var host=(FrameworkElement)strip.Content;
+                    host.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));
+                    var sz=host.DesiredSize;
+                    host.Arrange(new Rect(sz));host.UpdateLayout();
+                    const double scale=2.0;
+                    var output=new RenderTargetBitmap((int)Math.Ceiling(sz.Width*scale),(int)Math.Ceiling(sz.Height*scale),
+                        96*scale,96*scale,PixelFormats.Pbgra32);
+                    output.Render(host);
+                    var enc=new PngBitmapEncoder();enc.Frames.Add(BitmapFrame.Create(output));
+                    using(var file=File.Create(Path.Combine(dest,name+".png")))enc.Save(file);
+                };
+                captureStrip("strip-dark",true);
+                captureStrip("strip-light",false);
+                strip.Close();
+
+                var env=new SetupInfo{Codex=true,Agy=true,Claude=true,Chrome=true,Profile=false};
                 p.OpenSetup(env,true,false);capture("welcome");
                 p.SetTheme(false,false);capture("welcome-light");p.SetTheme(true,false);
                 p.CloudReady=p.CloudEnabled=()=>true;
                 p.CloudStatus=()=>"已连接 · 最近同步 15:30";
                 p.CloudLink=()=>"https://laniakea-0123456789ab.example.workers.dev/#"+new string('A',43);
-                p.OpenSetup(new SetupInfo{Codex=true,Agy=true,Chrome=true,Profile=true},false,false);capture("settings");
+                p.OpenSetup(new SetupInfo{Codex=true,Agy=true,Claude=true,Chrome=true,Profile=true},false,false);capture("settings");
                 p.OpenCloud();capture("pairing-test");
                 p.EndSetup(false);p.UpdateView(snap,false,"","",snap.Due);
                 p.Navigate(1);capture("limits");p.Navigate(2);capture("more");
@@ -156,7 +192,7 @@ namespace Laniakea {
                 p.Navigate(0);p.UpdateView(new Snapshot(new D(),Snapshot.Clock),true,"正在检查 Google One","",0);
                 capture("pending");
                 p.Close();app.Shutdown();
-                Console.WriteLine("OK  WPF quota, project, pending and detailed states");return 0;
+                Console.WriteLine("OK  WPF overview, Claude, Strip, quota, project, pending and detailed states");return 0;
             } catch(Exception ex){Console.Error.WriteLine(ex);return 1;}
             finally {
                 try{
@@ -178,6 +214,7 @@ namespace Laniakea {
             state.FinishRun(at);
             state.SelectChat(false);
             state.SetChat(SampleChat(at));
+            state.SetClaude(SampleClaude(at));
             state.SetAgy(new D{["at"]=Snapshot.Clock,["rows"]=new[]{new D{["group"]="Gemini",["period"]="5h",["unit"]="%",["remaining"]=80}}});
             int code=1;
             using(var show=new EventWaitHandle(false,EventResetMode.AutoReset))

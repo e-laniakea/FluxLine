@@ -39,7 +39,8 @@ namespace Laniakea
         internal static bool HomeReading(string key)=>CommonKeys.Contains(key);
         internal static Page[] Select(string group){
             switch(group){
-                case "common":return Pages;
+                case "common":return Common;
+                case "all":return Pages;
                 case "project":return Pages.Where(p=>p.Id=="usage"||p.Id=="limits").ToArray();
                 case "more":return Pages.Where(p=>p.Id=="billing"||p.Id=="studio"||p.Id=="build").ToArray();
                 case "flow":case "music":case "colab":return Pages.Where(p=>p.Id==group).ToArray();
@@ -96,68 +97,120 @@ namespace Laniakea
             scope=scope??Common;
             if(scope.Length==0||scope.Any(p=>!Pages.Contains(p)))throw new ArgumentException("无效查询页");
             var report=new Report(scope);
-            var queue=new List<Page>(scope);
             token.ThrowIfCancellationRequested();
             bool primary=report.Primary;
             var previous=store.BeginWeb(scope,primary);
             string owner=primary?"":J.Str(previous,"webOwner"),name="";
-            Page current=null;
-            try{
-                for(int i=0;i<queue.Count;i++){
-                    token.ThrowIfCancellationRequested();
-                    var page=current=queue[i];
-                    bool retry=i>=scope.Length;
-                    progress(retry?"正在补查 "+page.Title:"查询 "+page.Title+"  ·  "+(i+1)+" / "+scope.Length);
+            var sync=new object();
+            var retries=new List<Page>();
+            int completed=0;
+            bool stopped=false;
+            using(var waveCancel=CancellationTokenSource.CreateLinkedTokenSource(token)){
+                async Task<bool> RunOne(Page page,bool retry){
+                    if(waveCancel.IsCancellationRequested)return false;
+                    int done=Volatile.Read(ref completed);
+                    progress(retry?"正在补查 "+page.Title:"查询 "+page.Title+"  ·  "+Math.Min(done+1,scope.Length)+" / "+scope.Length);
                     string id=Guid.NewGuid().ToString("N");
                     var request=J.Json(new D{["v"]=1,["id"]=id,["page"]=page.Id,["salt"]=store.Salt});
-                    string answer=await exchange(request,token).ConfigureAwait(false);
+                    string answer;
+                    try{
+                        answer=await exchange(request,waveCancel.Token).ConfigureAwait(false);
+                    }catch(OperationCanceledException){
+                        if(token.IsCancellationRequested){
+                            lock(sync){if(!stopped){stopped=true;report.Record(page,"canceled",true);}}
+                            throw;
+                        }
+                        if(waveCancel.IsCancellationRequested)return false;
+                        lock(sync){if(!stopped){stopped=true;report.Record(page,"timeout",true);}}
+                        waveCancel.Cancel();
+                        return false;
+                    }catch(IOException){
+                        lock(sync){if(!stopped){stopped=true;report.Record(page,"network",true);}}
+                        waveCancel.Cancel();
+                        return false;
+                    }catch(InvalidDataException){
+                        lock(sync){if(!stopped){stopped=true;report.Record(page,"invalid",true);}}
+                        waveCancel.Cancel();
+                        throw;
+                    }catch{
+                        lock(sync){if(!stopped){stopped=true;report.Record(page,"invalid",true);}}
+                        waveCancel.Cancel();
+                        throw;
+                    }
                     token.ThrowIfCancellationRequested();
+                    if(waveCancel.IsCancellationRequested)return false;
                     var response=J.Parse(answer);
                     if(J.Int(response,"v")!=1||J.Str(response,"page")!=page.Id||J.Str(response,"id")!=id){
-                        report.Record(page,"invalid",true);
+                        lock(sync){report.Record(page,"invalid",true);stopped=true;}
+                        waveCancel.Cancel();
                         throw new InvalidDataException("扩展响应不匹配");
                     }
                     string reason=J.Str(response,"state","unavailable");
                     if(!States.Contains(reason)&&reason!="ok")reason="invalid";
-                    // Login and redirect screens may belong to a separate app
-                    // session. They cannot establish or replace a Google owner.
                     bool needsLogin=reason=="login"||reason=="redirected";
-                    // Studio and optional products may not be provisioned. A login
-                    // challenge there must not pause the core Google services.
                     bool missingBalance=primary&&(ExtraBalance(page)||!Common.Contains(page))&&needsLogin;
-                    string key=needsLogin?"":Identity.Key(J.Str(response,"owner"));
-                    if(key!=""&&owner!=""&&owner!=key)reason="mismatch";
-                    if(key!=""&&owner=="")owner=key;
                     var lines=J.Arr(response,"lines").OfType<string>().Where(s=>s.Length<=180&&!s.Contains("@")&&
                         !s.Contains("://")).Take(1500).ToArray();
-                    var results=reason=="ok"||reason=="unavailable"?WebReadings.Parse(page.Id,lines):new D();
-                    if(reason=="ok")reason="unavailable";
-                    // Both the usage menu and billing summary may appear late.
-                    // Retry only the missing page once, at the end of the batch.
-                    bool empty=primary&&(page.Id=="notebook"||page.Id=="billing")&&reason=="unavailable"&&results.Count==0;
-                    if(!retry&&(Identity.Temporary(reason)||empty))queue.Add(page);
-                    bool stop=reason=="closed"||reason=="changed"||reason=="noBrowser"||
-                        reason=="mismatch"||reason=="canceled"||reason=="invalid"||
-                        (!missingBalance&&needsLogin);
-                    if(!primary&&reason=="mismatch")store.Forget(Sources.Google);
-                    if(page.Keys.Length==0)store.SetProject(page.Id,results,reason);
-                    else if(primary||!ExtraBalance(page)||results.Count>0){
-                        if(results.Count>0&&primary&&(page.Id=="gemini"||(key!=""&&name==""&&
-                            (page.Id=="credits"||page.Id=="storage"))))name=AccountLabel.Clean(J.Str(response,"accountName"));
-                        store.SetWeb(page.Keys,results,reason,primary?name:null,stop?"":key,previous);
+                    bool stop;
+                    lock(sync){
+                        if(stopped)return false;
+                        string key=needsLogin?"":Identity.Key(J.Str(response,"owner"));
+                        if(key!=""&&owner!=""&&owner!=key)reason="mismatch";
+                        if(key!=""&&owner=="")owner=key;
+                        var results=reason=="ok"||reason=="unavailable"?WebReadings.Parse(page.Id,lines):new D();
+                        if(reason=="ok")reason="unavailable";
+                        bool empty=primary&&(page.Id=="notebook"||page.Id=="billing")&&reason=="unavailable"&&results.Count==0;
+                        if(!retry&&(Identity.Temporary(reason)||empty))retries.Add(page);
+                        stop=reason=="closed"||reason=="changed"||reason=="noBrowser"||
+                            reason=="mismatch"||reason=="canceled"||reason=="invalid"||
+                            (!missingBalance&&needsLogin);
+                        if(!primary&&reason=="mismatch")store.Forget(Sources.Google);
+                        if(page.Keys.Length==0)store.SetProject(page.Id,results,reason);
+                        else if(primary||!ExtraBalance(page)||results.Count>0){
+                            if(results.Count>0&&primary&&(page.Id=="gemini"||(key!=""&&name==""&&
+                                (page.Id=="credits"||page.Id=="storage"))))name=AccountLabel.Clean(J.Str(response,"accountName"));
+                            store.SetWeb(page.Keys,results,reason,primary?name:null,stop?"":key,previous);
+                        }
+                        report.Record(page,results.Count>0?"ok":reason,stop);
+                        if(!retry)completed++;
+                        if(stop)stopped=true;
                     }
-                    report.Record(page,results.Count>0?"ok":reason,stop);
-                    current=null;
-                    if(stop)break;
+                    if(stop)waveCancel.Cancel();
+                    return !stop;
                 }
-            }catch(OperationCanceledException){
-                string reason=token.IsCancellationRequested?"canceled":"timeout";
-                if(current!=null)report.Record(current,reason,true);else report.Stopped(reason);
-            }catch(InvalidDataException){throw;}
-            catch(IOException){if(current!=null)report.Record(current,"network",true);else report.Stopped("network");}
-            catch(Exception){if(current!=null)report.Record(current,"invalid",true);else report.Stopped("invalid");throw;}
-            finally{
-                store.EndWeb(report,primary&&allowNoWindowHistory?previous:null);
+                try{
+                    int startIndex=0;
+                    if(primary&&scope.Length>1&&scope[0].Id=="gemini"){
+                        if(!await RunOne(scope[0],false).ConfigureAwait(false))return report;
+                        startIndex=1;
+                    }
+                    var remaining=scope.Skip(startIndex).ToArray();
+                    if(remaining.Length==1){
+                        await RunOne(remaining[0],false).ConfigureAwait(false);
+                    }else if(remaining.Length>1){
+                        using(var pool=new SemaphoreSlim(3,3)){
+                            var tasks=remaining.Select(async p=>{
+                                await pool.WaitAsync(waveCancel.Token).ConfigureAwait(false);
+                                try{return await RunOne(p,false).ConfigureAwait(false);}
+                                finally{pool.Release();}
+                            }).ToArray();
+                            try{await Task.WhenAll(tasks).ConfigureAwait(false);}
+                            catch(OperationCanceledException) when(!token.IsCancellationRequested){}
+                        }
+                    }
+                    List<Page> pendingRetries;
+                    lock(sync){pendingRetries=stopped?new List<Page>():new List<Page>(retries);}
+                    foreach(var retryPage in pendingRetries){
+                        if(waveCancel.IsCancellationRequested)break;
+                        if(!await RunOne(retryPage,true).ConfigureAwait(false))break;
+                    }
+                }catch(OperationCanceledException){
+                    if(token.IsCancellationRequested){
+                        lock(sync){if(!stopped){stopped=true;report.Stopped("canceled");}}
+                    }
+                }finally{
+                    store.EndWeb(report,primary&&allowNoWindowHistory?previous:null);
+                }
             }
             return report;
         }

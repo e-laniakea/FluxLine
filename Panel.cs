@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -20,17 +21,22 @@ using D=System.Collections.Generic.Dictionary<string,object>;
 namespace Laniakea {
     internal enum PanelTone {
         Surface,Card,CardBorder,ControlBg,SegmentActive,Hover,Divider,Outline,Ink,Sub,Dim,GaugeRail,
-        Accent,Good,Mid,Amber,Danger,Tick,CheckEdge,CheckFill
+        Accent,Good,Mid,Amber,Danger,ClaudeTone,PaceMarker,Tick,CheckEdge,CheckFill
     }
 
     internal sealed partial class Panel:Window {
-        internal Action Refresh,Exit,ChangedPlatform,ShowSettings,QueryGrants;
+        internal Action Refresh,RefreshAll,Exit,ChangedPlatform,ShowSettings,QueryGrants;
         internal Action<string> QueryWeb;
+        internal Func<bool> StripEnabled,AlertsEnabled;
+        internal Action<bool> ToggleStrip,ToggleAlerts;
         internal Sources EnabledSources=Sources.All;
         internal bool WebPaused;
         internal string ActiveGroup="",CliNotice="",WebDetails="";
-        bool chat;
-        internal bool IsChat=>chat;
+        string activeTab="google";
+        internal string ActiveTabId=>activeTab;
+        internal bool IsChat=>activeTab=="chatgpt";
+        internal bool IsClaude=>activeTab=="claude";
+        internal bool IsOverview=>activeTab=="overview";
         internal long HiddenAt;
         internal bool Running;
         internal LoginStart Login=new LoginStart();
@@ -47,10 +53,10 @@ namespace Laniakea {
         StackPanel body;
         readonly ScrollViewer scroll=new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Hidden,
             HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,CanContentScroll=false};
-        readonly Grid header=new Grid{Height=48};
+        readonly Grid header=new Grid{Height=50};
         readonly Grid footer=new Grid{Height=0};
         bool onlyAvailable;
-        const int PanelWidth=364;
+        const int PanelWidth=376;
         double dynamicHeight=420;
         readonly Dictionary<string,Geometry> icons=new Dictionary<string,Geometry>();
         readonly Dictionary<PanelTone,SolidColorBrush> brushes=new Dictionary<PanelTone,SolidColorBrush>();
@@ -62,7 +68,7 @@ namespace Laniakea {
             void Set(PanelTone tone,int night,int day,Color contrast){
                 int rgb=dark?night:day;
                 var color=highContrast?contrast:Color.FromRgb((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb);
-                if(!brushes.TryGetValue(tone,out var brush))brushes.Add(tone,new SolidColorBrush(color));
+                if(!brushes.TryGetValue(tone,out var brush)||brush.IsFrozen)brushes[tone]=new SolidColorBrush(color);
                 else if(brush.Color!=color)brush.Color=color;
             }
             Set(Surface,       0x18181B,0xF5F5F7,paper);
@@ -82,16 +88,21 @@ namespace Laniakea {
             Set(Mid,           0x38BDF8,0x0284C7,ink);
             Set(Amber,         0xFBBF24,0xD97706,ink);
             Set(Danger,        0xF87171,0xDC2626,ink);
+            Set(ClaudeTone,    0xF08A68,0xD97757,ink);
+            Set(PaceMarker,    0xE4E4E7,0x3F3F46,ink);
             Set(Tick,          0x09090B,0xFFFFFF,SystemColors.HighlightTextColor);
             Set(CheckEdge,     0x71717A,0xA1A1AA,ink);
             Set(CheckFill,     0x38BDF8,0x0284C7,SystemColors.HighlightColor);
+            scroll.Resources["ThumbBrush"]=new SolidColorBrush(brushes[Outline].Color);
         }
 
         static Thickness M(double l=0,double t=0,double r=0,double b=0)=>new Thickness(l,t,r,b);
         TextBlock Txt(string s,double size=13,PanelTone color=Ink,bool bold=false){
-            return new TextBlock{Text=s,Foreground=B(color),FontSize=size,
+            var tb=new TextBlock{Text=s,Foreground=B(color),FontSize=size,
                 FontWeight=bold?FontWeights.SemiBold:FontWeights.Normal,
                 TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center};
+            Typography.SetNumeralAlignment(tb,FontNumeralAlignment.Tabular);
+            return tb;
         }
         static Grid Row(double h,params double[] widths){
             var g=new Grid{Height=h};
@@ -151,6 +162,15 @@ namespace Laniakea {
             if(resetLocal==todayLocal.AddDays(1))return "明天 "+Snapshot.Local(resetMs,"HH:mm")+" 重置";
             return Snapshot.Local(resetMs,"MM/dd HH:mm")+" 重置";
         }
+        static string ShortReset(double resetMs,long now){
+            if(resetMs<=0)return "";
+            if(resetMs<=now)return "已到期";
+            long min=Math.Max(1,(long)((resetMs-now)/60000));
+            if(min<60)return min+"m";
+            long hr=min/60;
+            if(hr<24)return hr+"h";
+            return (hr/24)+"d";
+        }
 
         FrameworkElement Glyph(string name,PanelTone color,double size=16){
             string d;
@@ -165,6 +185,8 @@ namespace Laniakea {
                 case "cloud":d="M7 19H18A4.6 4.6 0 0 0 18 10A7 7 0 0 0 4.5 10A4.8 4.8 0 0 0 7 19Z";break;
                 case "user":d="M12 12A4 4 0 1 0 12 4A4 4 0 1 0 12 12Z M5 20A7 7 0 0 1 19 20";break;
                 case "startup":d="M12 3V12 M18.4 6.6A9 9 0 1 1 5.6 6.6";break;
+                case "strip":d="M4 9H20A3 3 0 0 1 20 15H4A3 3 0 0 1 4 9Z";break;
+                case "bell":d="M18 8A6 6 0 0 0 6 8C6 15 3 17 3 17H21C21 17 18 15 18 8 M13.7 21A2 2 0 0 1 10.3 21";break;
                 default:d="M2 12A10 10 0 1 0 22 12A10 10 0 1 0 2 12M12 6V12L16 14";break;
             }
             if(!icons.TryGetValue(name,out var shape)){
@@ -223,11 +245,11 @@ namespace Laniakea {
                 if(e.Key==Key.Escape){if(page>0)Back();else Hide();e.Handled=true;}
                 else if((e.Key==Key.Left||e.Key==Key.Right)&&Keyboard.Modifiers==ModifierKeys.None&&
                         !(e.OriginalSource is TextBoxBase)){
-                    Switch(e.Key==Key.Right);e.Handled=true;
+                    StepTab(e.Key==Key.Right?1:-1);e.Handled=true;
                 }
             };
             scroll.PreviewMouseWheel+=(s,e)=>{scroll.ScrollToVerticalOffset(scroll.VerticalOffset-e.Delta*.62);e.Handled=true;};
-            scroll.Resources["ThumbBrush"]=B(Outline);
+            scroll.Resources["ThumbBrush"]=new SolidColorBrush(brushes[Outline].Color);
             scroll.Resources[typeof(ScrollBar)]=(Style)System.Windows.Markup.XamlReader.Parse(
                 @"<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='ScrollBar'>
                   <Setter Property='Width' Value='6'/><Setter Property='MinWidth' Value='6'/>
@@ -238,6 +260,30 @@ namespace Laniakea {
                       </ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
                     </Track>
                   </ControlTemplate></Setter.Value></Setter></Style>");
+        }
+
+        List<string> VisibleTabs(){
+            var list=new List<string>();
+            if(EnabledSources.MultiPlatform())list.Add("overview");
+            if(EnabledSources.Any(Sources.GoogleTab))list.Add("google");
+            if(EnabledSources.Any(Sources.ChatTab))list.Add("chatgpt");
+            if(EnabledSources.Any(Sources.Claude))list.Add("claude");
+            return list;
+        }
+        string ResolveTab(string desired){
+            var tabs=VisibleTabs();
+            if(tabs.Count==0)return "google";
+            if(tabs.Contains(desired))return desired;
+            if(tabs.Contains("overview"))return "overview";
+            return tabs[0];
+        }
+        void StepTab(int delta){
+            var tabs=VisibleTabs();
+            if(tabs.Count<=1)return;
+            int idx=tabs.IndexOf(activeTab);
+            if(idx<0)idx=0;
+            int nextIdx=(idx+delta+tabs.Count)%tabs.Count;
+            SelectTab(tabs[nextIdx]);
         }
 
         internal void ShowNote(string note){
@@ -261,18 +307,23 @@ namespace Laniakea {
         internal void UpdateView(Snapshot snapshot,bool running,string action,string warning,long due){
             data=snapshot;Running=running;progress=action;homeNotice=warning;next=due;
             if(Configuring)return;
-            bool nextChat=EnabledSources.UseChat(chat);
-            if(nextChat!=chat||(page!=0&&!EnabledSources.Any(page==7?Sources.Grants:
+            string nextTab=ResolveTab(activeTab);
+            if(nextTab!=activeTab||(page!=0&&!EnabledSources.Any(page==7?Sources.Grants:
                     page<=2?Sources.Google:Sources.Codex))){
-                chat=nextChat;
+                activeTab=nextTab;
                 Navigate(0);
             }else Draw();
         }
-        internal void Switch(bool useChat){
+        internal void Switch(bool useChat)=>SelectTab(useChat?"chatgpt":"google");
+        internal void SelectTab(string tabId){
             if(Configuring)return;
-            if(!EnabledSources.Any(useChat?Sources.ChatTab:Sources.GoogleTab))return;
-            bool changed=chat!=useChat;
-            chat=useChat;
+            string resolved=ResolveTab(tabId);
+            if(tabId!=resolved&&(tabId=="chatgpt"||tabId=="google"||tabId=="claude"||tabId=="overview")){
+                // Ignore selecting a disabled tab if already on a valid tab.
+                if(VisibleTabs().Contains(activeTab))return;
+            }
+            bool changed=activeTab!=resolved;
+            activeTab=resolved;
             if(data!=null)Navigate(0);
             if(changed)ChangedPlatform?.Invoke();
         }
@@ -292,45 +343,89 @@ namespace Laniakea {
             if(IsVisible)Place(false);
         }
 
-        Border SegmentTab(string label,bool active,Action run,string name){
-            var t=Txt(label,12.5,active?Ink:Sub,active);
+        Border SegmentTab(string label,bool active,Action run,string name,double miniRatio=-1,bool miniStale=false,PanelTone miniNormal=Accent,bool compact=false){
+            var grid=new Grid{Height=28};
+            var t=Txt(label,compact?11.5:12,active?Ink:Sub,active);
             t.HorizontalAlignment=HorizontalAlignment.Center;
-            t.Margin=M(10,0,10,0);
-            var b=Button(t,name,run,active?(PanelTone?)SegmentActive:null,new CornerRadius(6));
-            b.Height=26;
-            if(active)b.BorderBrush=B(CardBorder);
+            t.VerticalAlignment=VerticalAlignment.Center;
+            t.Margin=M(compact?7:9,miniRatio>=0?0:0,compact?7:9,miniRatio>=0?3:0);
+            grid.Children.Add(t);
+            if(miniRatio>=0){
+                var rail=new Border{
+                    Height=2.5,CornerRadius=new CornerRadius(1.25),Background=B(GaugeRail),
+                    VerticalAlignment=VerticalAlignment.Bottom,Margin=M(7,0,7,2.5),IsHitTestVisible=false
+                };
+                double pct=Math.Max(6,Math.Min(100,miniRatio));
+                var fill=Row(2.5,-pct,-(100-pct));
+                if(pct>=100)fill.ColumnDefinitions[1].Width=new GridLength(0);
+                Put(fill,new Border{Background=B(HealthTone(miniRatio,miniStale,miniNormal)),CornerRadius=new CornerRadius(1.25)});
+                rail.Child=fill;
+                grid.Children.Add(rail);
+            }
+            var b=Button(grid,name,run,active?(PanelTone?)SegmentActive:null,new CornerRadius(6));
+            b.Height=28;
+            if(active){b.BorderBrush=B(CardBorder);b.BorderThickness=new Thickness(1);}
             return b;
         }
+        bool AnyBusy=>Running||ChatBusy||GrantBusy||ClaudeBusy;
         void Header(){
             header.Children.Clear();
-            header.Height=48;
-            var row=Put(header,Row(48,-1,0));
-            bool both=page==0&&EnabledSources.Any(Sources.GoogleTab)&&EnabledSources.Any(Sources.ChatTab);
+            header.Height=50;
+            var row=Put(header,Row(50,-1,0));
+            var tabs=VisibleTabs();
             if(page!=0){
-                var left=Put(row,Row(48,34,-1));
+                var left=Put(row,Row(50,34,-1));
                 Put(left,ActionIcon("back","返回",Back));
                 string name=page==1?"Gemini API 限额":page==2?"AI Studio 与 Cloud":page==7?"API 赠金":"Codex 用量统计";
                 Put(left,Txt(name,14,Ink,true),1).Margin=M(2,0,0,0);
-            }else if(both){
+            }else if(tabs.Count>1){
+                bool compact=tabs.Count>=4;
                 var pill=new Border{Background=B(ControlBg),CornerRadius=new CornerRadius(8),Padding=new Thickness(2),
                     HorizontalAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center};
-                var seg=Row(26,0,2,0);
-                Put(seg,SegmentTab("Google",!chat,()=>Switch(false),"切换到 Google"));
-                Put(seg,SegmentTab("ChatGPT",chat,()=>Switch(true),"切换到 ChatGPT"),2);
-                pill.Child=seg;
+                var sp=new StackPanel{Orientation=Orientation.Horizontal};
+                for(int i=0;i<tabs.Count;i++){
+                    string id=tabs[i];
+                    Border tabBtn;
+                    if(id=="overview"){
+                        tabBtn=SegmentTab("总览",activeTab=="overview",()=>SelectTab("overview"),"切换到总览",-1,false,Accent,compact);
+                    }else if(id=="google"){
+                        double gRatio=data!=null?data.GoogleRemaining(EnabledSources,out bool gSt):-1;
+                        bool gs=data!=null&&gRatio>=0&&CheckStaleGoogle();
+                        tabBtn=SegmentTab("Google",activeTab=="google",()=>SelectTab("google"),"切换到 Google",gRatio,gs,Mid,compact);
+                    }else if(id=="chatgpt"){
+                        double cRatio=data!=null?data.ChatRemaining(EnabledSources,out bool cSt):-1;
+                        bool cs=data!=null&&cRatio>=0&&CheckStaleChat();
+                        tabBtn=SegmentTab("ChatGPT",activeTab=="chatgpt",()=>SelectTab("chatgpt"),"切换到 ChatGPT",cRatio,cs,Good,compact);
+                    }else{
+                        double clRatio=data!=null?data.ClaudeRemaining(EnabledSources,out bool clSt):-1;
+                        bool cls=data!=null&&clRatio>=0&&CheckStaleClaude();
+                        tabBtn=SegmentTab("Claude",activeTab=="claude",()=>SelectTab("claude"),"切换到 Claude",clRatio,cls,ClaudeTone,compact);
+                    }
+                    if(i>0)tabBtn.Margin=M(2,0,0,0);
+                    sp.Children.Add(tabBtn);
+                }
+                pill.Child=sp;
                 Put(row,pill);
             }else{
-                var brand=Row(48,22,-1);
-                Put(brand,Glyph("gemini",Accent,15));
-                Put(brand,Txt("Laniakea",13.5,Ink,true),1);
+                var brand=Row(50,22,-1);
+                Put(brand,Glyph("gemini",activeTab=="claude"?ClaudeTone:Accent,15));
+                string title=activeTab=="claude"?"Claude":activeTab=="chatgpt"?"ChatGPT":"Laniakea";
+                Put(brand,Txt(title,13.5,Ink,true),1);
                 Put(row,brand);
             }
-            var actions=Put(row,Row(48,0,0),1,true);
+            var actions=Put(row,Row(50,0,0),1,true);
             if(EnabledSources!=Sources.None){
-                if(chat&&(page==7||!EnabledSources.Any(Sources.Codex))){
+                if(activeTab=="overview"){
+                    string hint=AnyBusy?"停止全部刷新":"立即刷新全部额度";
+                    Put(actions,ActionIcon(AnyBusy?"stop":"refresh",hint,()=>RefreshAll?.Invoke(),AnyBusy?Amber:Sub));
+                }else if(activeTab=="claude"){
+                    string hint=ClaudeBusy?"正在查询 Claude，点击停止":"立即刷新 Claude 额度"+
+                        (ClaudeDue>0?"\n下次刷新  "+Snapshot.Local(ClaudeDue,"MM/dd HH:mm"):"");
+                    Put(actions,ActionIcon(ClaudeBusy?"stop":"refresh",hint,()=>ClaudeRefresh?.Invoke(),ClaudeBusy?Amber:Sub));
+                }else if(activeTab=="chatgpt"&&(page==7||!EnabledSources.Any(Sources.Codex))){
                     Put(actions,ActionIcon(GrantBusy?"stop":"refresh",GrantBusy?"停止账单查询":"查询组织赠金",
                         ()=>QueryGrants?.Invoke(),GrantBusy?Amber:Sub));
-                }else if(chat){
+                }else if(activeTab=="chatgpt"){
                     string hint=string.IsNullOrEmpty(ChatHint)?(ChatBusy?"停止刷新":"立即刷新 ChatGPT 额度"):ChatHint;
                     Put(actions,ActionIcon(ChatBusy?"stop":"refresh",hint,()=>ChatRefresh?.Invoke(),ChatBusy?Amber:Sub));
                 }else{
@@ -354,14 +449,19 @@ namespace Laniakea {
                 Put(actions,gear,1);
             }
         }
+        bool CheckStaleGoogle(){data.GoogleRemaining(EnabledSources,out bool st);return st;}
+        bool CheckStaleChat(){data.ChatRemaining(EnabledSources,out bool st);return st;}
+        bool CheckStaleClaude(){data.ClaudeRemaining(EnabledSources,out bool st);return st;}
 
         void GroupTitle(string title,double top=8){
             var t=Txt(title,11.5,Sub,true);
             t.Margin=M(2,top,2,4);
             body.Children.Add(t);
         }
-        FrameworkElement BarTrack(double ratio,PanelTone tone,double height=4){
-            var track=new Border{Height=height,CornerRadius=new CornerRadius(height/2),Background=B(GaugeRail)};
+        FrameworkElement BarTrack(double ratio,PanelTone tone,double height=4,double paceMark=-1){
+            bool showPace=paceMark>1&&paceMark<99;
+            var box=new Grid{Height=showPace?height+4:height,VerticalAlignment=VerticalAlignment.Center};
+            var track=new Border{Height=height,CornerRadius=new CornerRadius(height/2),Background=B(GaugeRail),VerticalAlignment=VerticalAlignment.Center};
             if(ratio>0){
                 var pct=Math.Min(ratio,100);
                 var fill=Row(height,-pct,-(100-pct));
@@ -369,29 +469,182 @@ namespace Laniakea {
                 Put(fill,new Border{Background=B(tone),CornerRadius=new CornerRadius(height/2)});
                 track.Child=fill;
             }
-            return track;
+            box.Children.Add(track);
+            if(showPace){
+                var markerGrid=Row(height+4,-paceMark,-(100-paceMark));
+                markerGrid.IsHitTestVisible=false;
+                var tick=new Border{
+                    Width=2,Height=height+4,CornerRadius=new CornerRadius(1),
+                    Background=B(PaceMarker),HorizontalAlignment=HorizontalAlignment.Right,
+                    VerticalAlignment=VerticalAlignment.Center,Margin=M(0,0,-1,0)
+                };
+                Put(markerGrid,tick,0);
+                box.Children.Add(markerGrid);
+            }
+            return box;
         }
         FrameworkElement CompactGauge(string span,Reading r,PanelTone normal){
             PanelTone color=HealthTone(r.Ratio,r.Old,normal);
-            var stack=new StackPanel{ToolTip=r.Hint};
+            double pace=r.Valid&&!r.Old&&r.ResetAt>0&&r.Minutes>0?QuotaAlerts.PaceMark(r.ResetAt,r.Minutes,data.Now):-1;
+            string pHint=pace>0?QuotaAlerts.PaceHint(r.Ratio,r.ResetAt,r.Minutes,data.Now):"";
+            string tip=r.Hint+(pHint!=""?"\n消耗节奏  "+pHint:"");
+            var stack=new StackPanel{ToolTip=tip};
             var top=Row(18,0,-1);
             Put(top,Txt(span,11,Dim));
             Put(top,Txt(r.Valid?(r.Old?"~":"")+r.Text:"—",12,r.Valid?color:Dim,true),1,true);
             stack.Children.Add(top);
-            var track=BarTrack(r.Valid?r.Ratio:-1,color,4);
-            track.Margin=M(0,3,0,0);
+            var track=BarTrack(r.Valid?r.Ratio:-1,color,4,pace);
+            track.Margin=M(0,pace>0?1:3,0,0);
             stack.Children.Add(track);
+            return stack;
+        }
+        FrameworkElement WindowMiniGauge(string span,D row,bool stale,PanelTone normal,bool expired){
+            bool valid=row!=null&&!expired;
+            double left=valid?Math.Max(0,100-J.Num(row,"used")):-1;
+            double reset=row!=null?J.Num(row,"resetAt"):0;
+            int mins=row!=null?J.Int(row,"minutes"):0;
+            PanelTone color=HealthTone(left,stale,normal);
+            double pace=valid&&!stale?QuotaAlerts.PaceMark(reset,mins,data.Now):-1;
+            string pHint=valid&&!stale?QuotaAlerts.PaceHint(left,reset,mins,data.Now):"";
+            var stack=new StackPanel();
+            var top=Row(18,0,-1);
+            Put(top,Txt(span,11,Dim));
+            string valText=valid?(stale?"~":"")+Snapshot.Num(Math.Round(left,0))+"%":expired?"已到期":"—";
+            Put(top,Txt(valText,12.5,valid?color:expired?Amber:Dim,true),1,true);
+            stack.Children.Add(top);
+            var track=BarTrack(valid?left:-1,color,4,pace);
+            track.Margin=M(0,pace>0?1:3,0,0);
+            stack.Children.Add(track);
+            string foot=valid?(pHint!=""?pHint:(reset>0?ShortReset(reset,data.Now)+" 后重置":"")):"";
+            if(valid&&pHint!=""&&reset>0&&!pHint.Contains("耗尽"))foot+=" · "+ShortReset(reset,data.Now);
+            if(foot!="")stack.Children.Add(new TextBlock{
+                Text=foot,FontSize=10,Foreground=B(pHint.Contains("偏快")?Amber:Dim),
+                TextTrimming=TextTrimming.CharacterEllipsis,Margin=M(0,2,0,0)
+            });
+            if(reset>0)stack.ToolTip="重置时间  "+Snapshot.Local(reset,"MM/dd HH:mm")+(pHint!=""?"\n节奏  "+pHint:"");
             return stack;
         }
         FrameworkElement MeterRow(string name,Reading shortR,Reading weekR,PanelTone shortTone=Mid,PanelTone weekTone=Good){
             var stack=new StackPanel{Margin=M(14,7,14,8)};
             stack.Children.Add(Txt(name,13,Ink,true));
-            var cols=Row(26,-1,14,-1);cols.Margin=M(0,4,0,0);
+            var cols=Row(28,-1,14,-1);cols.Margin=M(0,4,0,0);
             Put(cols,CompactGauge("5h",shortR,shortTone),0);
             Put(cols,CompactGauge("每周",weekR,weekTone),2);
             stack.Children.Add(cols);
             return stack;
         }
+
+        Border OverviewCard(PanelTone dotColor,string title,string badge,string rightInfo,PanelTone rightTone,UIElement content,string navLabel,Action onClick){
+            var stack=new StackPanel{Margin=M(13,9,13,10)};
+            var head=Row(22,12,0,0,-1,14);
+            Put(head,Dot(dotColor,7));
+            Put(head,Txt(title,13,Ink,true),1);
+            if(!string.IsNullOrEmpty(badge)){
+                var tag=new Border{Background=B(ControlBg),CornerRadius=new CornerRadius(4),Padding=M(5,1,5,1),
+                    Margin=M(6,0,0,0),VerticalAlignment=VerticalAlignment.Center};
+                tag.Child=Txt(badge,10.5,Sub,true);
+                Put(head,tag,2);
+            }
+            if(!string.IsNullOrEmpty(rightInfo))Put(head,Txt(rightInfo,11,rightTone),3,true).Margin=M(4,0,4,0);
+            Put(head,Glyph("next",Dim,11),4,true);
+            stack.Children.Add(head);
+            if(content!=null){
+                if(content is FrameworkElement fe)fe.Margin=M(0,6,0,0);
+                stack.Children.Add(content);
+            }
+            var card=Button(stack,navLabel,onClick,Card,new CornerRadius(10));
+            card.BorderBrush=B(CardBorder);card.BorderThickness=new Thickness(1);
+            card.Margin=M(0,0,0,8);
+            return card;
+        }
+
+        void Overview(){
+            Section("ov:"+J.Json(data.Raw)+Running+ChatBusy+GrantBusy+ClaudeBusy+progress+notice+ChatNotice+ClaudeNotice+WebPaused+data.Now/60000,()=>{
+                var statusRow=Row(22,12,-1,0);statusRow.Margin=M(0,0,0,6);
+                bool anyWarn=WebPaused||(!WebSuccessful&&notice!="")||(ClaudeNotice!=""&&ClaudeNotice!="ok")||(ChatNotice!=""&&ChatNotice!="ok");
+                Put(statusRow,Dot(AnyBusy?Accent:anyWarn?Amber:Good));
+                string stText=AnyBusy?(progress!=""?progress:"正在刷新各平台额度…"):"多平台总览 · 点击卡片查看详情";
+                Put(statusRow,Txt(stText,11.5,Sub),1);
+                long latest=Math.Max(data.Last,Math.Max((long)J.Num(ChatData,"at"),(long)J.Num(ClaudeData,"at")));
+                if(!AnyBusy&&latest>0)Put(statusRow,Txt(Snapshot.Local(latest,"HH:mm"),11.5,Dim),2,true);
+                body.Children.Add(statusRow);
+
+                if(EnabledSources.Any(Sources.Claude)){
+                    var cd=ClaudeData;
+                    var wins=ClaudeClient.Windows(cd);
+                    var w5=wins.FirstOrDefault(w=>J.Str(w,"id")=="5h");
+                    var w7=wins.FirstOrDefault(w=>J.Str(w,"id")=="week");
+                    bool stale=IsClaudeStale(cd)&&!ClaudeBusy;
+                    string badge=J.Num(cd,"at")>0?ClaudeClient.Badge(cd):"OAuth";
+                    string right=ClaudeBusy?"刷新中…":J.Num(cd,"at")>0?Snapshot.Local(J.Num(cd,"at"),"HH:mm"):ClaudeClient.Explain(ClaudeStateCode(cd));
+                    var cols=Row(44,-1,14,-1);
+                    Put(cols,WindowMiniGauge("5h",w5,stale,ClaudeTone,w5!=null&&ClaudeClient.Expired(w5,data.Now)),0);
+                    Put(cols,WindowMiniGauge("每周",w7,stale,ClaudeTone,w7!=null&&ClaudeClient.Expired(w7,data.Now)),2);
+                    body.Children.Add(OverviewCard(ClaudeTone,"Claude",badge,right,stale?Amber:Dim,cols,"查看 Claude 详情",()=>SelectTab("claude")));
+                }
+
+                if(EnabledSources.Any(Sources.ChatTab)){
+                    var d=ChatData;
+                    var wins=ChatUsage.Windows(d);
+                    var w5=wins.Where(w=>J.Int(w,"minutes")<10080).OrderBy(w=>ChatUsage.Expired(w,data.Now))
+                        .ThenByDescending(w=>J.Str(w,"id")=="codex").FirstOrDefault();
+                    var w7=wins.Where(w=>J.Int(w,"minutes")==10080).OrderBy(w=>ChatUsage.Expired(w,data.Now))
+                        .ThenByDescending(w=>J.Str(w,"id")=="codex").FirstOrDefault();
+                    bool stale=IsStale(d)&&!ChatBusy;
+                    string badge=EnabledSources.Any(Sources.Codex)&&J.Num(d,"at")>0?ChatUsage.Badge(d):"API";
+                    string right=ChatBusy||GrantBusy?"刷新中…":J.Num(d,"at")>0?Snapshot.Local(J.Num(d,"at"),"HH:mm"):ChatUsage.Explain(StateCode(d));
+                    var stack=new StackPanel();
+                    if(EnabledSources.Any(Sources.Codex)){
+                        var cols=Row(44,-1,14,-1);
+                        Put(cols,WindowMiniGauge("5h",w5,stale,Mid,w5!=null&&ChatUsage.Expired(w5,data.Now)),0);
+                        Put(cols,WindowMiniGauge("每周",w7,stale,Good,w7!=null&&ChatUsage.Expired(w7,data.Now)),2);
+                        stack.Children.Add(cols);
+                    }
+                    if(EnabledSources.Any(Sources.Grants)){
+                        var g=Grants;
+                        var gLine=Row(18,-1,0);gLine.Margin=M(0,EnabledSources.Any(Sources.Codex)?4:0,0,0);
+                        Put(gLine,Txt("API 赠金",11,Dim));
+                        Put(gLine,Txt(g.HasValue?"剩余 "+GrantUsage.Money(g.Left):GrantState(g),11.5,g.HasValue?Good:Dim,g.HasValue),1,true);
+                        stack.Children.Add(gLine);
+                    }
+                    body.Children.Add(OverviewCard(Good,"ChatGPT",badge,right,stale?Amber:Dim,stack,"查看 ChatGPT 详情",()=>SelectTab("chatgpt")));
+                }
+
+                if(EnabledSources.Any(Sources.GoogleTab)){
+                    var m=data.Meters();
+                    var stack=new StackPanel();
+                    string right=Running?"刷新中…":WebPaused?"已暂停":data.Last>0?Snapshot.Local(data.Last,"HH:mm"):"待刷新";
+                    if(EnabledSources.Any(Sources.Google)){
+                        var cols=Row(28,-1,14,-1);
+                        Put(cols,CompactGauge("Gemini 5h",m[0],Mid),0);
+                        Put(cols,CompactGauge("Gemini 每周",m[1],Good),2);
+                        stack.Children.Add(cols);
+                    }
+                    if(EnabledSources.Any(Sources.Agy)){
+                        var cols=Row(28,-1,14,-1);cols.Margin=M(0,EnabledSources.Any(Sources.Google)?6:0,0,0);
+                        Put(cols,CompactGauge("Agy Gemini",m[4],Good),0);
+                        Put(cols,CompactGauge("Agy Claude",m[6],Mid),2);
+                        stack.Children.Add(cols);
+                    }
+                    if(EnabledSources.Any(Sources.Google)){
+                        var flow=data.Web("flow");var colab=data.Web("colab");var credits=data.Web("credits");var storage=data.Web("storage");
+                        var parts=new List<string>();
+                        if(flow.Valid)parts.Add("Flow "+flow.Text);
+                        if(credits.Valid)parts.Add("点数 "+credits.Text);
+                        if(colab.Valid)parts.Add("Colab "+colab.Text);
+                        if(storage.Valid)parts.Add("One "+storage.Label);
+                        if(parts.Count>0){
+                            var sum=Txt(string.Join(" · ",parts),10.5,Dim);
+                            sum.Margin=M(0,6,0,0);
+                            stack.Children.Add(sum);
+                        }
+                    }
+                    body.Children.Add(OverviewCard(Mid,"Google",data.DisplayName!=""?data.DisplayName:"Gemini",
+                        right,WebPaused||(!WebSuccessful&&notice!="")?Amber:Dim,stack,"查看 Google 详情",()=>SelectTab("google")));
+                }
+            });
+        }
+
         string AutomaticStatus(Reading reading){
             if(reading.Reason!=""&&reading.Reason!="待查询")return reading.Reason;
             return WebPaused?"自动刷新已暂停":ActiveGroup=="common"?"刷新中…":"等待自动刷新";
@@ -484,10 +737,10 @@ namespace Laniakea {
             var links=Row(36,-1,8,-1);links.Margin=M(0,8,0,2);
             var api=data.Project("limits");
             string apiBrief=data.Rows.Length>0?data.Rows.Length+" 项":Snapshot.State(J.Str(api,"state"));
-            if(apiBrief=="待查询")apiBrief="自动刷新";
+            if(apiBrief=="待查询")apiBrief="按需查询";
             Put(links,SmallLinkCard("Gemini API",apiBrief,"Gemini API · 查看详情",()=>Navigate(1)));
             var list=Others.Select(x=>data.Web(x[0])).ToList();int reported=list.Count(r=>r.Valid);
-            string studioBrief=reported>0?reported+" 项":data.Last>0?"状态":"自动刷新";
+            string studioBrief=reported>0?reported+" 项":"按需查询";
             Put(links,SmallLinkCard("AI Studio",studioBrief,"其他额度 · 查看详情",()=>Navigate(2)),2);
             body.Children.Add(links);
         }

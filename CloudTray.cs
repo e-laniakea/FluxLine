@@ -68,6 +68,7 @@ namespace Laniakea {
         void StartRemoteQueries(Sources requested=Sources.All){
             if(changing||quitting||SigningIn||!settings.Configured)return;
             var selected=Enabled&requested;
+            if(selected.Any(Sources.Claude)&&claudeCancel==null)StartClaude();
             if(selected.Any(Sources.Codex)&&chatCancel==null){retriedStats=false;StartChat();}
             if(selected.Any(Sources.Agy)&&cliCancel==null)StartCli();
             if(!settings.Paused){

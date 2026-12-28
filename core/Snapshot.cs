@@ -7,7 +7,8 @@ namespace Laniakea {
     internal sealed class Reading {
         internal string Text="—", Unit="", Hint="等待检查", Reason="";
         internal bool Old,Valid;
-        internal double Ratio=-1;
+        internal double Ratio=-1,ResetAt;
+        internal int Minutes;
         internal string Label=>Text+(Unit.Length>0?" "+Unit:"");
     }
 
@@ -88,7 +89,9 @@ namespace Laniakea {
             double reset=J.Num(entry,"resetAt"),at=J.Num(agy,"at"),left=J.Num(entry,"remaining");
             bool percent=J.Str(entry,"unit")=="%";
             bool old=CliFailed||Old(at)||reset>0&&reset<=Now;
-            return new Reading{Valid=true,Old=old,Ratio=percent?left:-1,Text=Num(left)+(percent?"%":" 次"),
+            int mins=period=="5h"?300:period=="week"?10080:period=="day"?1440:0;
+            return new Reading{Valid=true,Old=old,Ratio=percent?left:-1,ResetAt=reset,Minutes=mins,
+                Text=Num(left)+(percent?"%":" 次"),
                 Hint=(old?"上次读数  ":"Antigravity  ")+Local(at,"MM/dd HH:mm")+
                     (reset>0?"\n"+(reset<=Now?"已过重置时间":"重置于 "+Local(reset,"MM/dd HH:mm")):"")};
         }
@@ -96,6 +99,46 @@ namespace Laniakea {
             Cli(true,"5h"),Cli(true,"week"),Cli(false,"5h"),Cli(false,"week")};
         internal int Minimum=>Meters().Where(x=>x.Valid&&!x.Old&&x.Ratio>=0)
             .Select(x=>(int)Math.Floor(x.Ratio)).DefaultIfEmpty(-1).Min();
+        internal double GoogleRemaining(Sources enabled,out bool stale){
+            stale=false;
+            var list=new System.Collections.Generic.List<Reading>();
+            if(enabled.Any(Sources.Google)){list.Add(Web("gemini5"));list.Add(Web("geminiWeek"));list.Add(Web("notebook5"));list.Add(Web("notebookWeek"));}
+            if(enabled.Any(Sources.Agy)){list.Add(Cli(true,"5h"));list.Add(Cli(true,"week"));list.Add(Cli(false,"5h"));list.Add(Cli(false,"week"));}
+            var fresh=list.Where(x=>x.Valid&&!x.Old&&x.Ratio>=0).ToArray();
+            if(fresh.Length>0)return fresh.Min(x=>x.Ratio);
+            var any=list.Where(x=>x.Valid&&x.Ratio>=0).ToArray();
+            if(any.Length>0){stale=true;return any.Min(x=>x.Ratio);}
+            return -1;
+        }
+        internal double ChatRemaining(Sources enabled,out bool stale){
+            stale=false;
+            if(!enabled.Any(Sources.Codex))return -1;
+            var d=J.Obj(Raw,"chatgpt");
+            if(J.Num(d,"at")<=0)return -1;
+            bool old=J.Str(d,"status")!="ok"||Old(J.Num(d,"at"));
+            var wins=ChatUsage.Windows(d).Where(w=>!ChatUsage.Expired(w,Now)).ToArray();
+            if(wins.Length==0)return -1;
+            stale=old;
+            return wins.Min(w=>Math.Max(0,100-J.Num(w,"used")));
+        }
+        internal double ClaudeRemaining(Sources enabled,out bool stale){
+            stale=false;
+            if(!enabled.Any(Sources.Claude))return -1;
+            var d=J.Obj(Raw,"claude");
+            if(J.Num(d,"at")<=0)return -1;
+            bool old=J.Str(d,"status")!="ok"||Old(J.Num(d,"at"));
+            var wins=ClaudeClient.Windows(d).Where(w=>!ClaudeClient.Expired(w,Now)).ToArray();
+            if(wins.Length==0)return -1;
+            stale=old;
+            return wins.Min(w=>Math.Max(0,100-J.Num(w,"used")));
+        }
+        internal double PrimaryMinimum(Sources enabled){
+            double best=double.MaxValue;
+            double g=GoogleRemaining(enabled,out bool gs);if(g>=0&&!gs&&g<best)best=g;
+            double c=ChatRemaining(enabled,out bool cs);if(c>=0&&!cs&&c<best)best=c;
+            double cl=ClaudeRemaining(enabled,out bool cls);if(cl>=0&&!cls&&cl<best)best=cl;
+            return best==double.MaxValue?-1:best;
+        }
         internal D Project(string key)=>J.Obj(J.Obj(Raw,"apiProject"),key);
         internal D[] Rows=>J.Arr(Project("limits"),"rows").OfType<D>().ToArray();
     }

@@ -10,9 +10,14 @@ using static Laniakea.PanelTone;
 
 namespace Laniakea {
     internal sealed class SetupInfo {
-        internal bool Codex,Agy,Chrome,Moved,Profile;
+        internal bool Codex,Agy,Claude,Chrome,Moved,Profile;
         internal static SetupInfo Detect(){
-            var info=new SetupInfo{Codex=CodexClient.Installed(),Chrome=QuotaProfile.BrowserInstalled(),Profile=QuotaProfile.HasProfile};
+            var info=new SetupInfo{
+                Codex=CodexClient.Installed(),
+                Claude=ClaudeClient.Installed(),
+                Chrome=QuotaProfile.BrowserInstalled(),
+                Profile=QuotaProfile.HasProfile
+            };
             try{info.Agy=File.Exists(AgyUsage.QueryInfo().FileName);}catch{}
             try{info.Moved=new LoginStart().Moved;}catch{}
             return info;
@@ -41,14 +46,16 @@ namespace Laniakea {
             SetupView(SetupPage.Home);
         }
         static Sources Suggested(SetupInfo info)=>
-            (info.Codex?Sources.Codex:Sources.None)|(info.Agy?Sources.Agy:Sources.None)|(info.Profile?Sources.Google:Sources.None);
-        internal void EndSetup(bool showChat){
+            (info.Codex?Sources.Codex:Sources.None)|(info.Agy?Sources.Agy:Sources.None)|
+            (info.Claude?Sources.Claude:Sources.None)|(info.Profile?Sources.Google:Sources.None);
+        internal void EndSetup(bool showChat)=>EndSetup(showChat?"chatgpt":"google");
+        internal void EndSetup(string tabId){
             setup=SetupPage.Off;
-            header.Height=48;footer.Height=0;
+            header.Height=50;footer.Height=0;
             feedback=cloudLine=null;working=false;
             surfaceBody.IsEnabled=footer.IsEnabled=header.IsEnabled=true;
             header.Children.Clear();footer.Children.Clear();surfaceBody.Children.Clear();
-            headerKey=layoutKey="";page=returnTo=0;chat=showChat;body=surfaceBody;
+            headerKey=layoutKey="";page=returnTo=0;activeTab=ResolveTab(tabId);body=surfaceBody;
             FitHeight();
         }
         internal void SetupMessage(string text,bool error=false){
@@ -66,6 +73,7 @@ namespace Laniakea {
             if(removed!=Sources.None){
                 var names=new List<string>();
                 if(removed.Any(Sources.Codex))names.Add("Codex");
+                if(removed.Any(Sources.Claude))names.Add("Claude");
                 if(removed.Any(Sources.Google))names.Add("Google 网页");
                 if(removed.Any(Sources.Agy))names.Add("Antigravity");
                 if(removed.Any(Sources.Grants))names.Add("API 赠金");
@@ -80,7 +88,7 @@ namespace Laniakea {
         }
         internal void ReturnToBoard(){
             if(!Configuring||welcome||working)return;
-            EndSetup(EnabledSources.UseChat(chat));
+            EndSetup(ResolveTab(activeTab));
             if(IsVisible)RefreshAfterSetup?.Invoke();
         }
         Border ChoiceButton(string caption,Action run,bool primary=false){
@@ -110,14 +118,14 @@ namespace Laniakea {
 
         void SetupView(SetupPage target){
             setup=target;layoutKey=headerKey="";body=surfaceBody;cloudLine=null;
-            header.Height=48;
+            header.Height=44;
             bool main=target==SetupPage.Home;
             bool hasActionButtons=(main&&welcome)||target==SetupPage.Cloud||target==SetupPage.StopSync||target==SetupPage.Reset;
-            footer.Height=hasActionButtons?74:22;
+            footer.Height=hasActionButtons?74:18;
             header.Children.Clear();footer.Children.Clear();body.Children.Clear();
             scroll.ScrollToTop();
             bool showGemini=main&&welcome;
-            var top=Put(header,Row(48,showGemini?24:34,-1,0));
+            var top=Put(header,Row(44,showGemini?24:34,-1,0));
             if(showGemini)Put(top,Glyph("gemini",Accent,17));
             else Put(top,ActionIcon("back",main?"返回看板":"返回上一页",SetupBack));
             string title=main?(welcome?"欢迎使用 Laniakea":"设置"):target==SetupPage.Cloud?"手机配对":
@@ -174,7 +182,7 @@ namespace Laniakea {
             sub.TextWrapping=TextWrapping.Wrap;sub.TextTrimming=TextTrimming.None;sub.Margin=M(2,2,2,10);
             body.Children.Add(sub);
             UIElement CheckRow(string title,string detail,string status,PanelTone tone,string btnText,Action act){
-                var row=Row(50,-1,0);row.Margin=M(14,0,12,0);
+                var row=Row(46,-1,0);row.Margin=M(14,0,12,0);
                 var left=Put(row,new StackPanel{VerticalAlignment=VerticalAlignment.Center});
                 left.Children.Add(Txt(title,13,Ink,true));
                 left.Children.Add(Txt(detail,11,Sub));
@@ -187,6 +195,7 @@ namespace Laniakea {
             }
             body.Children.Add(CardGroup(
                 CheckRow("Codex","本机客户端",detected.Codex?"✓ 已检测到":"未找到",detected.Codex?Good:Dim,null,null),
+                CheckRow("Claude Code","本机 OAuth 凭证",detected.Claude?"✓ 已检测到":"未找到",detected.Claude?Good:Dim,null,null),
                 CheckRow("Antigravity","本机客户端",detected.Agy?"✓ 已检测到":"未找到",detected.Agy?Good:Dim,null,null),
                 CheckRow("Google 账号",detected.Profile?"已登录专用资料":"可选 · 自动静默刷新","✓ 已就绪",Good,
                     detected.Profile?null:"登录",detected.Profile?null:(Action)(()=>Accounts?.Invoke()))));
@@ -200,51 +209,63 @@ namespace Laniakea {
             GroupTitle("数据来源",2);
             body.Children.Add(CardGroup(
                 SourceRow(Sources.Codex,"Codex 来源","Codex",detected.Codex?"本机客户端 · 已检测到":"本机客户端 · 未找到"),
+                SourceRow(Sources.Claude,"Claude 来源","Claude Code",detected.Claude?"本机 OAuth · 已检测到":"本机 OAuth · 未找到"),
                 SourceRow(Sources.Google,"Google 网页来源","Google 网页","Gemini、NotebookLM、Flow 等"),
                 SourceRow(Sources.Agy,"Antigravity 来源","Antigravity",detected.Agy?"本机客户端 · 已检测到":"本机客户端 · 未找到"),
                 SourceRow(Sources.Grants,"API 赠金来源","API 赠金","OpenAI Platform 组织余额")));
 
             if(paused){
-                var warnRow=Row(32,-1,0);warnRow.Margin=M(14,0,10,0);
+                var warnRow=Row(30,-1,0);warnRow.Margin=M(14,0,10,0);
                 Put(warnRow,Txt("网页自动刷新已暂停",12,Amber,true));
                 var resumeBtn=ChoiceButton("恢复",()=>{webStopped=false;Refresh?.Invoke();SetupView(SetupPage.Home);});
                 resumeBtn.Height=24;resumeBtn.Padding=M(10,0,10,0);
                 Put(warnRow,resumeBtn,1,true);
-                var warnCard=CardGroup(warnRow);warnCard.Margin=M(0,8,0,0);body.Children.Add(warnCard);
+                var warnCard=CardGroup(warnRow);warnCard.Margin=M(0,6,0,0);body.Children.Add(warnCard);
             }
 
-            GroupTitle("自动刷新",8);
-            var freqRow=Row(38,0,-1);freqRow.Margin=M(14,0,10,0);
-            string customLabel=Array.IndexOf(new[]{60,180,360,720,1440},refreshMinutes)<0?" ("+refreshMinutes+"m)":"";
+            GroupTitle("自动刷新",5);
+            var freqRow=Row(34,0,-1);freqRow.Margin=M(14,0,10,0);
+            string customLabel=Array.IndexOf(new[]{30,60,180,360,720},refreshMinutes)<0?" ("+refreshMinutes+"m)":"";
             Put(freqRow,Txt("刷新间隔"+customLabel,12.5,Ink,true));
             var pills=new Border{Background=B(ControlBg),CornerRadius=new CornerRadius(7),Padding=new Thickness(2),
                 HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
-            var seg=Row(26,0,0,0,0,0);
-            var options=new[]{new{M=60,L="1h"},new{M=180,L="3h"},new{M=360,L="6h"},new{M=720,L="12h"},new{M=1440,L="24h"}};
+            var seg=Row(24,0,0,0,0,0);
+            var options=new[]{new{M=30,L="30m"},new{M=60,L="1h"},new{M=180,L="3h"},new{M=360,L="6h"},new{M=720,L="12h"}};
             for(int i=0;i<options.Length;i++){
                 var opt=options[i];
                 bool active=refreshMinutes==opt.M;
-                var lbl=Txt(opt.L,11.5,active?Ink:Sub,active);lbl.Margin=M(7,0,7,0);lbl.HorizontalAlignment=HorizontalAlignment.Center;
+                var lbl=Txt(opt.L,11.5,active?Ink:Sub,active);lbl.Margin=M(6,0,6,0);lbl.HorizontalAlignment=HorizontalAlignment.Center;
                 var b=Button(lbl,"刷新间隔 "+opt.M+" 分钟",()=>{
                     if(refreshMinutes!=opt.M)SaveChoice?.Invoke(EnabledSources,opt.M);
                 },active?(PanelTone?)SegmentActive:null,new CornerRadius(5));
-                b.Height=24;
+                b.Height=22;
                 Put(seg,b,i);
             }
             pills.Child=seg;Put(freqRow,pills,1,true);
             body.Children.Add(CardGroup(freqRow));
 
-            GroupTitle("账号与常规",8);
+            GroupTitle("账号与常规",5);
             var items=new List<UIElement>();
             items.Add(SettingNavRow("user","Google 账号",detected.Profile?"登录与换号":"未登录 · 点击登录","登录与换号",()=>Accounts?.Invoke()));
             if(EnabledSources.Any(Sources.Google))
                 items.Add(SettingNavRow("gemini","Flow Music","单独登录音乐额度","登录 Flow Music",()=>MusicLogin?.Invoke()));
             if(EnabledSources.Any(Sources.Grants))
                 items.Add(SettingNavRow("user","OpenAI 账单","登录 OpenAI Platform","登录 OpenAI",()=>OpenAILogin?.Invoke()));
-            if(!idle)
+            if(!idle){
+                items.Add(SettingToggleRow("strip","桌面悬浮条","置顶迷你剩余额度条",StripEnabled?.Invoke()==true,on=>{
+                    ToggleStrip?.Invoke(on);
+                    SetupView(SetupPage.Home);
+                    SetupMessage(on?"已开启桌面悬浮条":"已隐藏桌面悬浮条");
+                }));
+                items.Add(SettingToggleRow("bell","预警与重置通知","剩 20%/10% 与重置提醒",AlertsEnabled?.Invoke()!=false,on=>{
+                    ToggleAlerts?.Invoke(on);
+                    SetupView(SetupPage.Home);
+                    SetupMessage(on?"已开启额度提醒通知":"已关闭额度提醒通知");
+                }));
                 items.Add(SettingNavRow("cloud","手机配对",
                     CloudEnabled?.Invoke()==true?"已开启":CloudReady?.Invoke()==true?"已暂停":"未部署",
                     "手机配对",OpenCloud));
+            }
             items.Add(StartupSettingRow());
             if(detected.Moved)
                 items.Add(SettingNavRow("startup","修复开机启动项","更新启动路径","修复开机启动项",()=>{
@@ -256,16 +277,16 @@ namespace Laniakea {
             var resetTxt=Txt("重置本地数据",12,Danger,true);
             resetTxt.HorizontalAlignment=HorizontalAlignment.Center;
             var resetBtn=Button(resetTxt,"清空本地数据",()=>SetupView(SetupPage.Reset));
-            resetBtn.Margin=M(0,8,0,0);resetBtn.Padding=M(12,5,12,5);
+            resetBtn.Margin=M(0,4,0,2);resetBtn.Padding=M(12,3,12,3);
             body.Children.Add(resetBtn);
         }
 
         UIElement SourceRow(Sources bit,string name,string title,string detail){
             bool on=EnabledSources.Any(bit);
-            var row=Row(40,-1,0);row.Margin=M(14,0,12,0);
+            var row=Row(34,-1,0);row.Margin=M(14,0,12,0);
             var left=Put(row,new StackPanel{VerticalAlignment=VerticalAlignment.Center});
-            left.Children.Add(Txt(title,13,Ink,true));
-            left.Children.Add(Txt(detail,11,Sub));
+            left.Children.Add(Txt(title,12.5,Ink,true));
+            left.Children.Add(Txt(detail,10.5,Sub));
             Put(row,TogglePill(on),1,true);
             return Button(row,name,()=>ToggleSource(bit),null,new CornerRadius(0));
         }
@@ -273,6 +294,7 @@ namespace Laniakea {
             bool turningOn=!EnabledSources.Any(bit);
             if(turningOn){
                 if(bit==Sources.Codex&&!detected.Codex){SetupMessage("未找到 Codex 客户端",true);return;}
+                if(bit==Sources.Claude&&!detected.Claude){SetupMessage("未找到 Claude Code 登录凭证",true);return;}
                 if(bit==Sources.Agy&&!detected.Agy){SetupMessage("未找到 Antigravity 客户端",true);return;}
                 if((bit==Sources.Google||bit==Sources.Grants)&&!detected.Chrome){SetupMessage("请先安装正式版 Google Chrome",true);return;}
                 if(bit==Sources.Google&&!detected.Profile){Accounts?.Invoke();return;}
@@ -282,18 +304,27 @@ namespace Laniakea {
             SaveChoice?.Invoke(nextSources,refreshMinutes);
         }
         UIElement SettingNavRow(string icon,string title,string detail,string name,Action invoke){
-            var row=Row(38,24,-1,0,14);row.Margin=M(14,0,12,0);
-            Put(row,Glyph(icon,Sub,15));
+            var row=Row(32,22,-1,0,14);row.Margin=M(14,0,12,0);
+            Put(row,Glyph(icon,Sub,14));
             Put(row,Txt(title,12.5,Ink,true),1);
-            Put(row,Txt(detail,11.5,Sub),2,true).Margin=M(0,0,5,0);
-            Put(row,Glyph("next",Dim,12),3,true);
+            Put(row,Txt(detail,11,Sub),2,true).Margin=M(0,0,5,0);
+            Put(row,Glyph("next",Dim,11),3,true);
             return Button(row,name,invoke,null,new CornerRadius(0));
+        }
+        UIElement SettingToggleRow(string icon,string title,string detail,bool on,Action<bool> toggle){
+            var row=Row(34,22,-1,0);row.Margin=M(14,0,12,0);
+            Put(row,Glyph(icon,Sub,14));
+            var mid=Put(row,new StackPanel{VerticalAlignment=VerticalAlignment.Center},1);
+            mid.Children.Add(Txt(title,12.5,Ink,true));
+            mid.Children.Add(Txt(detail,10.5,Sub));
+            Put(row,TogglePill(on),2,true);
+            return Button(row,title,()=>toggle(!on),null,new CornerRadius(0));
         }
         UIElement StartupSettingRow(){
             bool enabled=false,valid=true;
             try{enabled=Login.Enabled;}catch{valid=false;}
-            var row=Row(38,24,-1,0);row.Margin=M(14,0,12,0);
-            Put(row,Glyph("startup",Sub,15));
+            var row=Row(32,22,-1,0);row.Margin=M(14,0,12,0);
+            Put(row,Glyph("startup",Sub,14));
             Put(row,Txt("开机静默启动",12.5,valid?Ink:Dim,true),1);
             var pillHolder=Put(row,new ContentControl{Content=TogglePill(enabled)},2,true);
             var check=new CheckBox{Content=row,Cursor=Cursors.Hand,IsEnabled=valid,IsChecked=enabled,

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Threading;
 using System.Threading.Tasks;
@@ -15,7 +16,9 @@ namespace Laniakea {
         internal Func<IQuotaSession> CreateSession=()=>new IndependentSession();
         internal Func<CancellationToken,Action<D>,string,Action<string>,Task<D>> Chat=CodexClient.ReadAsync;
         internal Func<CancellationToken,Task<D>> Cli=AgyUsage.ReadAsync;
+        internal Func<CancellationToken,Task<D>> Claude=ClaudeClient.ReadAsync;
         internal Func<SetupInfo> Detect=SetupInfo.Detect;
+        internal Action<QuotaAlert> Notify=null;
     }
 
     internal sealed partial class Tray:IDisposable {
@@ -30,32 +33,49 @@ namespace Laniakea {
         readonly Forms.NotifyIcon icon=new Forms.NotifyIcon();
         readonly TrayMenu menu=new TrayMenu();
         readonly Panel window=new Panel();
+        readonly StripWindow strip=new StripWindow();
         readonly DispatcherTimer timer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(400)};
         Sources Enabled=>settings.Enabled;
         Sources visible;
         Icon star;
         DesktopTheme currentTheme;
+        int iconAlertLevel;
         long checkTheme,displayAfter;
         bool quitting,changing,saveFailed;
+        string lastAlertTab="";
 
         internal Tray(string path,EventWaitHandle activate,TrayServices services=null){
             this.services=services??new TrayServices();
             this.activate=activate;store=new UsageStore(path,true);settings=new Preferences(path);
-            window.Refresh=RefreshGoogle;window.ChatRefresh=RefreshChat;window.QueryWeb=OnDemand;
+            window.Refresh=RefreshGoogle;window.ChatRefresh=RefreshChat;window.ClaudeRefresh=RefreshClaude;
+            window.RefreshAll=RefreshAll;window.QueryWeb=OnDemand;
             window.QueryGrants=RefreshGrants;window.Exit=Quit;window.ShowSettings=()=>{if(CanChangeSettings())Setup();};
             window.Accounts=()=>OpenSignIn(LoginTarget.Google);
             window.MusicLogin=()=>OpenSignIn(LoginTarget.FlowMusic);
             window.OpenAILogin=()=>OpenSignIn(LoginTarget.OpenAI);
             window.ApplySettings=Apply;window.SaveChoice=SaveChoice;window.ResetSettings=Reset;
             window.RefreshAfterSetup=()=>Update(true);
+            window.StripEnabled=()=>settings.StripVisible;
+            window.ToggleStrip=SetStripVisible;
+            window.AlertsEnabled=()=>settings.AlertsEnabled;
+            window.ToggleAlerts=SetAlertsEnabled;
             window.Closing+=(s,e)=>{if(!quitting){e.Cancel=true;window.Hide();}};
+
+            strip.OpenBoard=tab=>OpenDashboard(tab);
+            strip.RefreshAll=()=>{if(!Busy&&!SigningIn)RefreshAll();};
+            strip.HideRequested=()=>SetStripVisible(false);
+            strip.PositionChanged=(x,y)=>{try{settings.SaveUi(x:x,y:y);}catch{}};
+            strip.Closing+=(s,e)=>{if(!quitting){e.Cancel=true;strip.Hide();}};
+
             InstallCloud(path);
             menu.OpenItem.Click+=(s,e)=>OpenDashboard();
             menu.RefreshItem.Click+=(s,e)=>{if(!Busy&&!SigningIn)RefreshAll();};
+            menu.StripItem.Click+=(s,e)=>SetStripVisible(!settings.StripVisible);
             menu.PairItem.Click+=(s,e)=>OpenPairing();
             menu.SettingsItem.Click+=(s,e)=>{if(CanChangeSettings()){Setup();Open();}};
             menu.ExitItem.Click+=(s,e)=>Quit();
             SyncTheme();icon.ContextMenuStrip=menu;
+            icon.BalloonTipClicked+=(s,e)=>OpenDashboard(lastAlertTab);
             icon.MouseClick+=(s,e)=>{
                 if(e.Button!=Forms.MouseButtons.Left)return;
                 if(window.IsVisible)window.Hide();
@@ -73,14 +93,41 @@ namespace Laniakea {
                 if(!settings.Paused)PauseWeb();
             }
             window.EnabledSources=Enabled;
-            window.Switch(Enabled.UseChat(chatFirst||J.Bool(state,"showChat")||Enabled.Any(Sources.Codex)&&!state.ContainsKey("showChat")));
-            window.ChangedPlatform=()=>store.SelectChat(window.IsChat);
+            string savedTab=J.Str(store.Snapshot(),"activeTab");
+            string initialTab=chatFirst?"chatgpt":
+                savedTab!=""?savedTab:
+                Enabled.MultiPlatform()?"overview":
+                Enabled.UseChat(J.Bool(state,"showChat")||Enabled.Any(Sources.Codex)&&!state.ContainsKey("showChat"))?"chatgpt":
+                Enabled.Any(Sources.Claude)?"claude":"google";
+            window.SelectTab(initialTab);
+            window.ChangedPlatform=()=>store.SelectTab(window.ActiveTabId);
             long start=Snapshot.Clock+(refresh||refreshChat?0:650);
-            chatDue=cliDue=webDue=grantDue=start;
+            chatDue=cliDue=webDue=grantDue=claudeDue=start;
             Update();icon.Visible=true;timer.Start();
+            if(settings.Configured&&settings.StripVisible&&Enabled!=Sources.None)ShowStrip();
             if(refresh&&settings.Configured&&settings.Paused&&Enabled.Any(Sources.Google)&&!QuotaProfile.Pending)
                 StartWeb("common",true);
             if(open)Open();
+        }
+        void SetStripVisible(bool on){
+            if(quitting)return;
+            try{settings.SaveUi(strip:on);}catch{}
+            if(on&&settings.Configured&&Enabled!=Sources.None)ShowStrip();
+            else if(strip.IsVisible)strip.Hide();
+            Update();
+        }
+        void SetAlertsEnabled(bool on){
+            if(quitting)return;
+            try{settings.SaveUi(alerts:on);}catch{}
+        }
+        void ShowStrip(){
+            if(quitting)return;
+            SyncTheme();
+            long now=Snapshot.Clock;
+            var snap=new Snapshot(store.Dashboard(visible&Enabled,false),now,cliNotice!="",settings.WebInterval);
+            strip.UpdateStrip(snap,Enabled,Busy);
+            strip.EnsurePlaced(settings.StripLeft,settings.StripTop);
+            if(!strip.IsVisible)strip.Show();
         }
         internal void Tick(){
             if(quitting)return;
@@ -89,32 +136,45 @@ namespace Laniakea {
             long t=Snapshot.Clock;
             if(t>=checkTheme)SyncTheme();
             if(changing)return;
-            if(saveFailed!=store.SaveFailed||(window.IsVisible&&!window.Configuring&&t>=displayAfter))Update();
+            if(saveFailed!=store.SaveFailed||((window.IsVisible&&!window.Configuring||strip.IsVisible)&&t>=displayAfter))Update();
             if(!settings.Configured||Enabled==Sources.None)return;
-            var due=Enabled.Automatic(webCancel==null&&grantCancel==null&&CanReadPages,settings.Paused,t,chatDue,cliDue,webDue,grantDue);
-            if(window.IsChat){
+            var due=Enabled.Automatic(webCancel==null&&grantCancel==null&&CanReadPages,settings.Paused,t,chatDue,cliDue,webDue,grantDue,claudeDue);
+            if(window.ActiveTabId=="claude"){
+                if(due.Any(Sources.Claude))StartClaude();
+                if(due.Any(Sources.Codex))StartChat();
+                if(due.Any(Sources.Google))StartWeb("common",false);
+                if(due.Any(Sources.Agy))StartCli();
+                if(due.Any(Sources.Grants))StartGrants(false);
+            }else if(window.IsChat){
                 if(due.Any(Sources.Codex))StartChat();
                 if(due.Any(Sources.Grants))StartGrants(false);
+                if(due.Any(Sources.Claude))StartClaude();
                 if(due.Any(Sources.Google))StartWeb("common",false);
                 if(due.Any(Sources.Agy))StartCli();
             }else{
+                if(due.Any(Sources.Claude))StartClaude();
                 if(due.Any(Sources.Google))StartWeb("common",false);
                 if(due.Any(Sources.Agy))StartCli();
                 if(due.Any(Sources.Grants))StartGrants(false);
                 if(due.Any(Sources.Codex))StartChat();
             }
         }
-        void SyncTheme(){
+        void SyncTheme(int? alertOverride=null){
             checkTheme=Snapshot.Clock+4000;
             var theme=DesktopTheme.Read();
-            if(star!=null&&currentTheme.Equals(theme))return;
+            int nextAlert=alertOverride??iconAlertLevel;
+            if(star!=null&&currentTheme.Equals(theme)&&nextAlert==iconAlertLevel)return;
             window.SetTheme(theme.AppDark,theme.Contrast);
+            strip.SetTheme(theme.AppDark,theme.Contrast);
             if(!menu.Visible)menu.SetTheme(theme.ShellDark,theme.Contrast);
-            var previous=star;star=ThemeIcon.Create(theme.Pixels,theme.ShellDark,theme.Contrast);
-            icon.Icon=star;previous?.Dispose();currentTheme=theme;
+            var previous=star;star=ThemeIcon.Create(theme.Pixels,theme.ShellDark,theme.Contrast,nextAlert);
+            icon.Icon=star;previous?.Dispose();currentTheme=theme;iconAlertLevel=nextAlert;
         }
-        void OpenDashboard(){
-            if(settings.Configured)window.ReturnToBoard();
+        void OpenDashboard(string targetTab=null){
+            if(settings.Configured){
+                window.ReturnToBoard();
+                if(!string.IsNullOrEmpty(targetTab))window.SelectTab(targetTab);
+            }
             Open();
         }
         internal void OpenPairing(){
@@ -162,13 +222,16 @@ namespace Laniakea {
                 if(!selected.Any(Sources.Agy))cliNotice="";
                 if(!selected.Any(Sources.Grants)){grantNotice="";lastGrantAt=0;}
                 if(!selected.Any(Sources.Codex))chatNotice="";
+                if(!selected.Any(Sources.Claude))claudeNotice="";
                 window.EnabledSources=selected;
                 long now=Snapshot.Clock;
                 if(!previous.Any(Sources.Codex))chatDue=now;
                 if(!previous.Any(Sources.Agy))cliDue=now;
+                if(!previous.Any(Sources.Claude))claudeDue=now;
                 if(oldMinutes!=settings.IntervalMinutes){
                     chatDue=Math.Min(chatDue,now+settings.WebInterval);
                     cliDue=Math.Min(cliDue,now+settings.WebInterval);
+                    claudeDue=Math.Min(claudeDue,now+settings.WebInterval);
                 }
                 if(paused||!selected.Any(Sources.Grants))grantDue=long.MaxValue;
                 else if(!previous.Any(Sources.Grants)||wasPaused||deploy)grantDue=now;
@@ -178,11 +241,19 @@ namespace Laniakea {
                 else if(!previous.Any(Sources.Google)||wasPaused||deploy)webDue=now;
                 else if(oldMinutes!=settings.IntervalMinutes&&webCancel==null)
                     webDue=Math.Max(now,lastWebAt+settings.WebInterval);
+                if(selected==Sources.None&&strip.IsVisible)strip.Hide();
                 if(!keepSetup){
-                    bool preferChat=selected.Any(Sources.Codex)?window.IsChat||!previous.Any(Sources.Codex):
-                        window.IsChat&&!previous.Any(Sources.Codex)&&previous.Any(Sources.Grants);
-                    window.EndSetup(selected.UseChat(preferChat));
-                    store.SelectChat(window.IsChat);
+                    string targetTab;
+                    if(selected.MultiPlatform())
+                        targetTab=!previous.MultiPlatform()||(window.IsChat&&!selected.Any(Sources.Codex)&&previous.Any(Sources.Codex))?"overview":window.ActiveTabId;
+                    else if(selected.Any(Sources.Claude))targetTab="claude";
+                    else{
+                        bool preferChat=selected.Any(Sources.Codex)?window.IsChat||!previous.Any(Sources.Codex):
+                            window.IsChat&&!previous.Any(Sources.Codex)&&previous.Any(Sources.Grants);
+                        targetTab=selected.UseChat(preferChat)?"chatgpt":"google";
+                    }
+                    window.EndSetup(targetTab);
+                    store.SelectTab(window.ActiveTabId);
                 }
             }finally{changing=false;Update();}
         }
@@ -212,30 +283,80 @@ namespace Laniakea {
             try{
                 await StopJobs(Sources.All);
                 if(quitting)return;
+                if(strip.IsVisible)strip.Hide();
                 try{settings.Reset();}catch{failed=true;}
                 visible=Sources.None;lastWebAt=0;lastGrantAt=0;
                 try{window.Login.Enabled=false;}catch{failed=true;}
                 store.Clear();await store.FlushAsync();
                 failed|=store.SaveFailed;
                 window.EnabledSources=Sources.None;
-                notice=progress=chatNotice=grantNotice=details=cliNotice="";
+                notice=progress=chatNotice=grantNotice=details=cliNotice=claudeNotice="";
                 window.OpenSetup(services.Detect(),true,false);
                 window.SetupMessage(failed?"部分清理失败，请按说明核对本机文件。":"本版已重置，未更改账号登录。",failed);
             }catch{window.SetupMessage("清理失败，请按说明手动清理。",true);}
             finally{changing=false;window.SetupWorking(false);Update();}
         }
+        static string BuildTrayTooltip(Snapshot snap,Sources enabled,bool busy){
+            var parts=new List<string>();
+            if(snap!=null){
+                if(enabled.Any(Sources.Claude)){
+                    double v=snap.ClaudeRemaining(enabled,out _);
+                    if(v>=0)parts.Add("CL "+Snapshot.Num(Math.Round(v,0))+"%");
+                }
+                if(enabled.Any(Sources.Codex)){
+                    double v=snap.ChatRemaining(enabled,out _);
+                    if(v>=0)parts.Add("CO "+Snapshot.Num(Math.Round(v,0))+"%");
+                }
+                if(enabled.Any(Sources.GoogleTab)){
+                    double v=snap.GoogleRemaining(enabled,out _);
+                    if(v>=0)parts.Add("GE "+Snapshot.Num(Math.Round(v,0))+"%");
+                }
+            }
+            string text;
+            if(parts.Count>0)text=(busy?"Laniakea · 刷新中 · ":"Laniakea · ")+string.Join(" · ",parts);
+            else text="Laniakea 3.6 · "+(busy?"正在刷新":"单击查看剩余额度");
+            // .NET Framework NotifyIcon.Text strictly rejects strings >= 64 chars.
+            return text.Length>63?text.Substring(0,63):text;
+        }
+        void CheckAlerts(Snapshot snap){
+            if(!settings.Configured||changing||quitting||Enabled==Sources.None||snap==null)return;
+            var state=store.AlertsState();
+            if(QuotaAlerts.Evaluate(snap,Enabled,state,out var fired))store.SetAlertsState(state);
+            if(!settings.AlertsEnabled||fired.Count==0)return;
+            // Deliver the highest-priority alert (critical > warning > reset) so bursts stay clean.
+            QuotaAlert pick=fired[0];
+            foreach(var a in fired)if(a.Critical&&!pick.Critical)pick=a;
+            lastAlertTab=pick.TargetTab??"";
+            if(services.Notify!=null){
+                foreach(var a in fired)services.Notify(a);
+            }else if(icon.Visible){
+                try{
+                    icon.ShowBalloonTip(6000,pick.Title,pick.Body,
+                        pick.Critical?Forms.ToolTipIcon.Warning:Forms.ToolTipIcon.Info);
+                }catch{}
+            }
+        }
         void Update(bool opening=false){
             if(quitting)return;
             saveFailed=store.SaveFailed;
-            icon.Text="Laniakea 3.6 · "+(Busy?"正在刷新":"单击查看剩余额度");
-            menu.RefreshItem.Text=Busy?"正在刷新…":"立即刷新";
-            menu.RefreshItem.Enabled=Enabled!=Sources.None&&!Busy&&!changing&&!SigningIn;
-            menu.PairItem.Enabled=menu.SettingsItem.Enabled=!changing&&!SigningIn;
-            menu.PairItem.Available=settings.Configured&&Enabled!=Sources.None;
-            if(!opening&&!window.IsVisible)return;
-            if(window.Configuring)return;
             long now=Snapshot.Clock;
             var data=new Snapshot(store.Dashboard(visible&Enabled,false),now,cliNotice!="",settings.WebInterval);
+            icon.Text=BuildTrayTooltip(data,Enabled,Busy);
+            double minPct=data.PrimaryMinimum(Enabled);
+            int nextAlert=minPct>=0&&minPct<10?2:minPct>=0&&minPct<25?1:0;
+            if(nextAlert!=iconAlertLevel)SyncTheme(nextAlert);
+            CheckAlerts(data);
+
+            menu.RefreshItem.Text=Busy?"正在刷新…":"立即刷新";
+            menu.RefreshItem.Enabled=Enabled!=Sources.None&&!Busy&&!changing&&!SigningIn;
+            menu.StripItem.Text=settings.StripVisible?"✓ 桌面悬浮条":"桌面悬浮条";
+            menu.StripItem.Enabled=settings.Configured&&Enabled!=Sources.None&&!changing&&!SigningIn;
+            menu.PairItem.Enabled=menu.SettingsItem.Enabled=!changing&&!SigningIn;
+            menu.PairItem.Available=settings.Configured&&Enabled!=Sources.None;
+
+            if(strip.IsVisible)strip.UpdateStrip(data,Enabled,Busy);
+            if(!opening&&!window.IsVisible)return;
+            if(window.Configuring)return;
             string warning=!Enabled.Any(Sources.Google)?"":settings.Paused&&notice==""?"自动刷新已暂停":notice;
             window.WebPaused=settings.Paused;
             window.WebDetails=details;
@@ -248,13 +369,16 @@ namespace Laniakea {
             window.ChatNotice=chatNotice;
             window.ChatHint=window.ChatBusy?"正在查询 Codex，点击停止":"立即刷新 ChatGPT 额度"+
                 (window.ChatDue>0?"\n下次刷新  "+Snapshot.Local(chatDue,"MM/dd HH:mm"):"");
+            window.ClaudeBusy=claudeCancel!=null;
+            window.ClaudeDue=claudeDue==long.MaxValue?0:claudeDue;
+            window.ClaudeNotice=claudeNotice;
             window.UpdateView(data,GoogleBusy,progress,warning,NextWebAt);
             if(saveFailed)window.ShowNote("无法保存缓存，读数仅在本次有效");
             displayAfter=now+30000;
         }
         async void Quit(){
             if(quitting)return;
-            quitting=true;timer.Stop();icon.Visible=false;window.Hide();
+            quitting=true;timer.Stop();icon.Visible=false;window.Hide();strip.Hide();
             var disconnect=CloudOffline();
             await Task.WhenAny(StopJobs(Sources.All),Task.Delay(7000));
             await Task.WhenAny(store.FlushAsync(),Task.Delay(2500));
@@ -262,8 +386,8 @@ namespace Laniakea {
             App.Current.Shutdown();
         }
         public void Dispose(){
-            cloudStop.Cancel();timer.Stop();webCancel?.Cancel();grantCancel?.Cancel();cliCancel?.Cancel();chatCancel?.Cancel();
-            browserLock.Dispose();icon.Visible=false;icon.Dispose();menu.Dispose();star?.Dispose();
+            cloudStop.Cancel();timer.Stop();webCancel?.Cancel();grantCancel?.Cancel();cliCancel?.Cancel();chatCancel?.Cancel();claudeCancel?.Cancel();
+            browserLock.Dispose();strip.Close();icon.Visible=false;icon.Dispose();menu.Dispose();star?.Dispose();
         }
     }
 }

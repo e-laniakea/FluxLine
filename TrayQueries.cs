@@ -6,7 +6,7 @@ using D=System.Collections.Generic.Dictionary<string,object>;
 
 namespace Laniakea {
     internal sealed partial class Tray {
-        long chatDue,cliDue,webDue,lastWebAt,grantDue,lastGrantAt;
+        long chatDue,cliDue,webDue,lastWebAt,grantDue,lastGrantAt,claudeDue;
         readonly SemaphoreSlim browserLock=new SemaphoreSlim(1,1);
         bool CanReadPages=>!SigningIn&&!QuotaProfile.Pending;
         long RetryPeriod=>Math.Min(900000L,settings.WebInterval);
@@ -14,16 +14,18 @@ namespace Laniakea {
         long NextWebAt=>CanReadPages&&Enabled.Any(Sources.Google)&&!settings.Paused&&webDue!=long.MaxValue?webDue:0;
         bool retriedStats;
         int webFailures;
-        CancellationTokenSource chatCancel,cliCancel,webCancel,grantCancel;
-        Task chatTask,cliTask,webTask,grantTask;
-        string progress="",notice="",chatNotice="",grantNotice="",details="",cliNotice="";
+        CancellationTokenSource chatCancel,cliCancel,webCancel,grantCancel,claudeCancel;
+        Task chatTask,cliTask,webTask,grantTask,claudeTask;
+        string progress="",notice="",chatNotice="",grantNotice="",details="",cliNotice="",claudeNotice="";
         const string LoginRequired="登录已过期 · 请到设置里重新登录";
         bool BillingBusy=>grantCancel!=null;
         bool GoogleBusy=>cliCancel!=null||webCancel!=null;
-        bool Busy=>chatCancel!=null||GoogleBusy||BillingBusy;
+        bool ClaudeBusy=>claudeCancel!=null;
+        bool Busy=>chatCancel!=null||GoogleBusy||BillingBusy||ClaudeBusy;
 
         Task StopJobs(Sources targets){
             var jobs=new List<Task>();
+            if(targets.Any(Sources.Claude)&&claudeCancel!=null){claudeCancel.Cancel();jobs.Add(claudeTask);}
             if(targets.Any(Sources.Codex)&&chatCancel!=null){chatCancel.Cancel();jobs.Add(chatTask);}
             if(targets.Any(Sources.Agy)&&cliCancel!=null){cliCancel.Cancel();jobs.Add(cliTask);}
             if(targets.Any(Sources.Grants)&&grantCancel!=null){grantCancel.Cancel();jobs.Add(grantTask);}
@@ -36,9 +38,51 @@ namespace Laniakea {
             try{settings.Pause();}catch{window.ShowNote("暂停仅本次有效，设置无法保存");}
         }
         void RefreshAll(){
-            if(changing||quitting||SigningIn||Busy)return;
+            if(changing||quitting||SigningIn)return;
+            if(Busy){
+                claudeCancel?.Cancel();chatCancel?.Cancel();grantCancel?.Cancel();cliCancel?.Cancel();
+                if(webCancel!=null){
+                    if(window.ActiveGroup=="common")PauseWeb();
+                    webCancel.Cancel();
+                }
+                return;
+            }
+            if(Enabled.Any(Sources.Claude))RefreshClaude();
             if(Enabled.Any(Sources.ChatTab))RefreshChat();
             if(Enabled.Any(Sources.GoogleTab))RefreshGoogle();
+        }
+        void RefreshClaude(){
+            if(changing||quitting||!Enabled.Any(Sources.Claude))return;
+            if(claudeCancel!=null){claudeCancel.Cancel();return;}
+            StartClaude();
+        }
+        void StartClaude(){
+            if(claudeCancel!=null||!Enabled.Any(Sources.Claude))return;
+            claudeCancel=new CancellationTokenSource();claudeTask=QueryClaude(claudeCancel);
+        }
+        async Task QueryClaude(CancellationTokenSource job){
+            var token=job.Token;
+            claudeNotice="";Update();
+            try{
+                var result=await services.Claude(token);
+                token.ThrowIfCancellationRequested();
+                store.SetClaude(result);visible|=Sources.Claude;
+                CloudFinished(Sources.Claude,true);
+                claudeDue=Math.Min(ClaudeClient.Next(result,Snapshot.Clock,settings.WebInterval),
+                    (long)J.Num(result,"at")+settings.WebInterval);
+            }catch(OperationCanceledException){
+                claudeNotice="canceled";claudeDue=Snapshot.Clock+settings.WebInterval;
+            }catch(ClaudeException ex){
+                claudeNotice=ex.Code;
+                store.ClaudeFailed(claudeNotice);visible|=Sources.Claude;
+                long wait=ex.Code=="rateLimit"?Math.Max(60000L,ex.RetryAfterSec*1000L):
+                    Identity.Temporary(claudeNotice)?RetryPeriod:settings.WebInterval;
+                claudeDue=Snapshot.Clock+wait;
+            }catch{
+                claudeNotice="network";
+                store.ClaudeFailed(claudeNotice);visible|=Sources.Claude;
+                claudeDue=Snapshot.Clock+RetryPeriod;
+            }finally{job.Dispose();claudeCancel=null;Update();}
         }
         void RefreshChat(){
             if(changing||quitting||!Enabled.Any(Sources.ChatTab))return;

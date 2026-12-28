@@ -50,7 +50,15 @@ namespace Laniakea {
                     ["days"]=new[]{new D{["date"]=Date(-1),["tokens"]=125},new D{["date"]=Date(0),["tokens"]=321}},
                     ["lifetimeTokens"]=56789,["token"]=hidden
                 },
-                ["grants"]=new D{["at"]=now,["status"]="ok",["rows"]=new[]{grant}}
+                ["grants"]=new D{["at"]=now,["status"]="ok",["rows"]=new[]{grant}},
+                ["claude"]=new D{
+                    ["at"]=now,["status"]="ok",["plan"]="max_20x",
+                    ["windows"]=new[]{
+                        new D{["id"]="5h",["used"]=64,["minutes"]=300,["resetAt"]=now+7200000},
+                        new D{["id"]="week",["used"]=22,["minutes"]=10080,["resetAt"]=now+86400000}
+                    },
+                    ["extra"]=new D{["enabled"]=true,["used"]=1250,["limit"]=5000,["currency"]="USD"}
+                }
             };
             string Render(Sources choices,long elapsed=0)=>
                 SharePage.Render(new Snapshot(raw,now+elapsed),choices);
@@ -61,11 +69,13 @@ namespace Laniakea {
                 !Regex.IsMatch(all,@"<(script|form|link|img|iframe|object|embed|input)\b|\b(href|src)\s*=|url\(",RegexOptions.IgnoreCase),
                 "private or executable content");
             foreach(string expected in new[]{"63.25%","1,234 点","32 点","123.5 单元","256 GB","9,876 次","Gemini 2.5 Flash",
-                "37/250","需登录","73%","81%","等待更新","启用 2 个","446 Token","56,789 Token","$38.46","$51.00"})
+                "37/250","需登录","73%","81%","等待更新","启用 2 个","446 Token","56,789 Token","$38.46","$51.00","Max 20x","36%","78%","$12.50"})
                 Check(all.Contains(expected),"missing "+expected);
             string google=Render(Sources.Google);
             Check(google.Contains("NotebookLM")&&!google.Contains("Codex")&&!google.Contains("Antigravity")&&
-                !google.Contains("$38.46")&&!google.Contains("http-equiv=\"refresh\""),"isolated offline Google");
+                !google.Contains("$38.46")&&!google.Contains("Max 20x")&&!google.Contains("http-equiv=\"refresh\""),"isolated offline Google");
+            string claudeOnly=Render(Sources.Claude);
+            Check(claudeOnly.Contains("Max 20x")&&claudeOnly.Contains("36%")&&!claudeOnly.Contains("Gemini")&&!claudeOnly.Contains("Codex"),"isolated Claude");
             string cli=Render(Sources.Agy);
             Check(cli.Contains("Antigravity")&&!cli.Contains("Flow Music")&&!cli.Contains("$38.46"),"isolated CLI");
             string billing=Render(Sources.Grants);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO;
 using System.IO.Pipes;
@@ -10,25 +11,30 @@ using Microsoft.Win32.SafeHandles;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
 namespace Laniakea {
-    // One application-owned, headless Chrome per batch. Never connect to a
+    // One application-owned, headless Chrome per batch, multiplexed across up to
+    // several background tabs over one anonymous CDP pipe. Never connect to a
     // listening endpoint, find a running browser or operate on a numeric PID.
     internal sealed class ChromePipe : IDisposable {
-        // A complete, correlated negative reply leaves the pipe usable. A lost
-        // document must not be confused with a broken stream or a failed launch.
         internal sealed class PageError:IOException {
             internal readonly string Method;
             internal readonly int Code;
             internal PageError(string method,int code):base("页面加载期间发生变化"){Method=method;Code=code;}
         }
+        sealed class PendingCall {
+            internal readonly string Method,Session;
+            internal readonly TaskCompletionSource<D> Done=new TaskCompletionSource<D>(TaskCreationOptions.RunContinuationsAsynchronously);
+            internal PendingCall(string method,string session){Method=method;Session=session;}
+        }
         readonly AnonymousPipeServerStream commands,replies;
         readonly SafeProcessHandle child;
         SafeWaitHandle job;
-        readonly SemaphoreSlim gate=new SemaphoreSlim(1,1);
-        readonly byte[] chunk=new byte[16384];
+        readonly SemaphoreSlim writeGate=new SemaphoreSlim(1,1);
+        readonly ConcurrentDictionary<int,PendingCall> pending=new ConcurrentDictionary<int,PendingCall>();
+        readonly Thread reader;
         static readonly Encoding Utf8=new UTF8Encoding(false,true);
         static readonly byte[] CloseCommand=Utf8.GetBytes("{\"id\":999999,\"method\":\"Browser.close\",\"params\":{}}\0");
         const int MaxFrame=1024*1024;
-        int start,end,sequence,disposed;
+        int sequence,disposed;
 
         internal ChromePipe(string executable,string profileDirectory){
             if(!Local(executable)||!string.Equals(Path.GetFileName(executable),"chrome.exe",StringComparison.OrdinalIgnoreCase)||
@@ -51,6 +57,8 @@ namespace Laniakea {
                     replies.ClientSafePipeHandle.DangerousGetHandle(),out job);
                 commands.DisposeLocalCopyOfClientHandle();
                 replies.DisposeLocalCopyOfClientHandle();
+                reader=new Thread(ReadLoop){IsBackground=true,Name="LaniakeaChromePipe"};
+                reader.Start();
             }catch{
                 Dispose();
                 throw;
@@ -59,8 +67,6 @@ namespace Laniakea {
         static bool Local(string path)=>!string.IsNullOrWhiteSpace(path)&&path.Length>3&&path[1]==':'&&
             path[2]=='\\'&&path.IndexOf('"')<0&&path.IndexOf(':',2)<0&&Path.GetFullPath(path)==path;
 
-        // Chrome expects inherited read and write HANDLEs in that order, as
-        // decimal uint32 values. Only these two handles cross the process boundary.
         static SafeProcessHandle Launch(string exe,string folder,IntPtr input,IntPtr output,out SafeWaitHandle job){
             const uint ExtendedStartup=0x00080000,NoConsole=0x08000000,CreateSuspended=0x00000004;
             var handles=new IntPtr(0x00020002); // PROC_THREAD_ATTRIBUTE_HANDLE_LIST
@@ -115,84 +121,113 @@ namespace Laniakea {
         }
         static IOException LaunchError()=>new IOException("无法启动独立额度查询 ("+Marshal.GetLastWin32Error()+")");
 
-        // The protocol uses NUL-delimited UTF-8. Multiple messages can arrive
-        // in one read, and one message can span many reads, even mid-character.
-        D Read(){
-            using(var frame=new MemoryStream()){
-                for(;;){
-                    if(start==end){
-                        start=0;
-                        end=replies.Read(chunk,0,chunk.Length);
-                        if(end==0)throw new EndOfStreamException();
-                    }
-                    int zero=Array.IndexOf(chunk,(byte)0,start,end-start);
-                    int until=zero<0?end:zero;
-                    if(frame.Length+until-start>MaxFrame)throw new InvalidDataException();
-                    frame.Write(chunk,start,until-start);
-                    start=until;
-                    if(zero<0)continue;
-                    start++;
-                    if(frame.Length>0)return J.Parse(Utf8.GetString(frame.GetBuffer(),0,(int)frame.Length));
-                }
-            }
+        void FailAll(Exception error){
+            foreach(var kv in pending)
+                if(pending.TryRemove(kv.Key,out var call))call.Done.TrySetException(error);
         }
-        D Exchange(string method,D args,string session,CancellationToken token){
-            token.ThrowIfCancellationRequested();
-            int id=++sequence;
-            var message=new D{["id"]=id,["method"]=method,["params"]=args??new D()};
-            if(!string.IsNullOrEmpty(session))message["sessionId"]=session;
-            var data=Utf8.GetBytes(J.Json(message)+"\0");
-            if(data.Length>MaxFrame)throw new InvalidDataException();
-            commands.Write(data,0,data.Length);
-            for(;;){
-                token.ThrowIfCancellationRequested();
-                var answer=Read();
-                if(!answer.ContainsKey("id"))continue; // asynchronous event
-                if(J.Int(answer,"id")!=id||J.Str(answer,"sessionId")!=(session??""))
-                    throw new IOException("独立额度响应不匹配");
-                if(answer.ContainsKey("error"))
-                    throw new PageError(method,J.Int(J.Obj(answer,"error"),"code"));
-                if(!answer.TryGetValue("result",out var result)||!(result is D value))
-                    throw new IOException("独立额度请求未完成");
-                return value;
-            }
-        }
-        internal async Task<D> Call(string method,D args,string session,CancellationToken token){
-            await gate.WaitAsync(token).ConfigureAwait(false);
+        void ReadLoop(){
+            var chunk=new byte[16384];
+            int start=0,end=0;
             try{
-                if(Volatile.Read(ref disposed)!=0)throw new ObjectDisposedException(nameof(ChromePipe));
-                using(var deadline=CancellationTokenSource.CreateLinkedTokenSource(token))
-                using(deadline.Token.Register(Abort)){
-                    deadline.CancelAfter(45000);
-                    try{
-                        var result=await Task.Run(()=>Exchange(method,args,session,deadline.Token)).ConfigureAwait(false);
-                        deadline.Token.ThrowIfCancellationRequested();
-                        return result;
-                    }catch(PageError){token.ThrowIfCancellationRequested();throw;}
-                    catch(Exception){
-                        token.ThrowIfCancellationRequested();
-                        if(deadline.IsCancellationRequested)throw new TimeoutException();
-                        // The JSON parser may include page content in its errors.
-                        throw new IOException("独立额度查询未响应");
+                while(Volatile.Read(ref disposed)==0){
+                    D answer=null;
+                    using(var frame=new MemoryStream()){
+                        for(;;){
+                            if(start==end){
+                                start=0;
+                                end=replies.Read(chunk,0,chunk.Length);
+                                if(end==0)throw new EndOfStreamException();
+                            }
+                            int zero=Array.IndexOf(chunk,(byte)0,start,end-start);
+                            int until=zero<0?end:zero;
+                            if(frame.Length+until-start>MaxFrame)throw new InvalidDataException();
+                            frame.Write(chunk,start,until-start);
+                            start=until;
+                            if(zero<0)continue;
+                            start++;
+                            if(frame.Length>0){
+                                answer=J.Parse(Utf8.GetString(frame.GetBuffer(),0,(int)frame.Length));
+                                break;
+                            }
+                        }
                     }
+                    if(answer==null||!answer.ContainsKey("id"))continue;
+                    int id=J.Int(answer,"id");
+                    if(!pending.TryRemove(id,out var call))continue;
+                    if(J.Str(answer,"sessionId")!=call.Session){
+                        call.Done.TrySetException(new IOException("独立额度响应不匹配"));
+                        continue;
+                    }
+                    if(answer.ContainsKey("error")){
+                        call.Done.TrySetException(new PageError(call.Method,J.Int(J.Obj(answer,"error"),"code")));
+                        continue;
+                    }
+                    if(!answer.TryGetValue("result",out var result)||!(result is D value)){
+                        call.Done.TrySetException(new IOException("独立额度请求未完成"));
+                        continue;
+                    }
+                    call.Done.TrySetResult(value);
                 }
-            }finally{gate.Release();}
+            }catch{
+                FailAll(new IOException("独立额度查询未响应"));
+            }
+        }
+
+        internal async Task<D> Call(string method,D args,string session,CancellationToken token){
+            token.ThrowIfCancellationRequested();
+            if(Volatile.Read(ref disposed)!=0)throw new ObjectDisposedException(nameof(ChromePipe));
+            string sid=session??"";
+            int id=Interlocked.Increment(ref sequence);
+            var call=new PendingCall(method,sid);
+            pending[id]=call;
+            var message=new D{["id"]=id,["method"]=method,["params"]=args??new D()};
+            if(sid.Length>0)message["sessionId"]=sid;
+            byte[] data=Utf8.GetBytes(J.Json(message)+"\0");
+            if(data.Length>MaxFrame){
+                pending.TryRemove(id,out _);
+                throw new InvalidDataException();
+            }
+            try{
+                await writeGate.WaitAsync(token).ConfigureAwait(false);
+                try{
+                    if(Volatile.Read(ref disposed)!=0)throw new ObjectDisposedException(nameof(ChromePipe));
+                    commands.Write(data,0,data.Length);
+                }finally{writeGate.Release();}
+            }catch(OperationCanceledException){
+                pending.TryRemove(id,out _);
+                throw;
+            }catch(ObjectDisposedException){
+                pending.TryRemove(id,out _);
+                throw;
+            }catch{
+                pending.TryRemove(id,out _);
+                throw new IOException("独立额度查询未响应");
+            }
+
+            using(var deadline=CancellationTokenSource.CreateLinkedTokenSource(token)){
+                deadline.CancelAfter(45000);
+                using(deadline.Token.Register(()=>{
+                    if(pending.TryRemove(id,out var c)){
+                        if(token.IsCancellationRequested)c.Done.TrySetCanceled(token);
+                        else c.Done.TrySetException(new TimeoutException());
+                    }
+                })){
+                    return await call.Done.Task.ConfigureAwait(false);
+                }
+            }
         }
         void Abort(){
             try{
-                // Terminating this exact child unblocks a synchronous pipe read
-                // or write. Never terminate an independently started browser.
                 if(child!=null&&!child.IsClosed&&WaitForSingleObject(child,0)==258)TerminateProcess(child,1);
             }catch(ObjectDisposedException){}
         }
         public void Dispose(){
             if(Interlocked.Exchange(ref disposed,1)!=0)return;
-            // Closing the command stream signals Chrome to shut down gracefully.
-            // If a request is still in flight, interrupt its blocking I/O first.
-            if(gate.CurrentCount==0)Abort();
-            else{
+            FailAll(new ObjectDisposedException(nameof(ChromePipe)));
+            if(writeGate.Wait(200)){
                 try{commands?.Write(CloseCommand,0,CloseCommand.Length);}catch{}
-            }
+                finally{writeGate.Release();}
+            }else Abort();
             commands?.Dispose();
             replies?.Dispose();
             if(child!=null){
@@ -216,7 +251,6 @@ namespace Laniakea {
             public ulong IoReadOps,IoWriteOps,IoOtherOps,IoReadBytes,IoWriteBytes,IoOtherBytes;
             public UIntPtr ProcessMemoryLimit,JobMemoryLimit,PeakProcessMemory,PeakJobMemory;
         }
-
         [StructLayout(LayoutKind.Sequential)]
         struct StartupInfoEx {
             public int cb;

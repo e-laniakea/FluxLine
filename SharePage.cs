@@ -39,6 +39,8 @@ main.single{max-width:560px;margin:auto}
 section{display:grid;gap:16px;min-width:0}
 article{--accent:var(--sky);min-width:0;padding:19px 20px;border:1px solid var(--line);border-radius:17px;background:var(--card)}
 article.green{--accent:var(--mint)}
+article.claude{--accent:#D97757}
+@media(prefers-color-scheme:dark){article.claude{--accent:#F08A68}}
 .line>small{text-align:right}.line>b{font-weight:600}
 .major{margin-bottom:15px}
 .matrix{display:grid;align-items:center;grid-template-columns:1.15fr 1fr 1fr;gap:14px 12px;font-size:14px;font-weight:600}
@@ -95,7 +97,7 @@ footer{text-align:center;margin-top:22px}
              .Append("</span></header><div class='meta line'><span>额度看板</span><span>更新于 ")
              .Append(E(Snapshot.Local(snap.Now,"yyyy/MM/dd HH:mm")))
              .Append("</span></div>");
-            bool left=enabled.Any(Sources.GoogleTab),right=enabled.Any(Sources.ChatTab);
+            bool left=enabled.Any(Sources.GoogleTab),right=enabled.Any(Sources.ChatTab)||enabled.Any(Sources.Claude);
             b.Append(left&&right?"<main class='dual'>":"<main class='single'>");
             if(left){
                 b.Append("<section>");
@@ -106,6 +108,7 @@ footer{text-align:center;margin-top:22px}
             }
             if(right){
                 b.Append("<section>");
+                if(enabled.Any(Sources.Claude))Claude(b,snap);
                 if(enabled.Any(Sources.Codex))Codex(b,snap);
                 if(enabled.Any(Sources.Grants))Grants(b,snap);
                 b.Append("</section>");
@@ -119,8 +122,9 @@ footer{text-align:center;margin-top:22px}
         static string Num(double n)=>Snapshot.Num(Math.Round(n,2));
         static string Time(double at)=>Snapshot.Local(at,"MM/dd HH:mm");
         static string Stamp(double at,bool old)=>at<=0?"待查询":(old?"上次 ":"")+Time(at);
-        static void Begin(StringBuilder b,string title,string status,bool warn=false,bool green=false){
-            b.Append(green?"<article class='green'>":"<article>").Append("<div class='line major'><h2>").Append(E(title))
+        static void Begin(StringBuilder b,string title,string status,bool warn=false,bool green=false,string cls=null){
+            string tag=cls!=null?"<article class='"+cls+"'>":green?"<article class='green'>":"<article>";
+            b.Append(tag).Append("<div class='line major'><h2>").Append(E(title))
              .Append("</h2>").Append(warn?"<small class='old'>":"<small>").Append(E(status)).Append("</small></div>");
         }
         static void Row(StringBuilder b,string title,string value,string hint="",bool old=false){
@@ -286,6 +290,37 @@ footer{text-align:center;margin-top:22px}
             b.Append("</article>");
         }
 
+        static void Claude(StringBuilder b,Snapshot s){
+            var d=ClaudeClient.Restore(J.Obj(s.Raw,"claude"));
+            string state=J.Str(d,"status");
+            double at=J.Num(d,"at");
+            bool old=s.Old(at)||state!="ok";
+            string badge=ClaudeClient.Badge(d);
+            Begin(b,"Claude"+(badge=="Claude"?"":" · "+badge),at>0?Stamp(at,old):ClaudeClient.Explain(state),
+                old&&(at>0||state!=""),false,"claude");
+            if(at<=0){
+                b.Append("<div class='note'>尚无可用的 Claude 读数</div></article>");
+                return;
+            }
+            if(state!="ok")b.Append("<div class='old'>").Append(E(ClaudeClient.Explain(state))).Append("</div>");
+            var windows=ClaudeClient.Windows(d);
+            foreach(var row in windows){
+                string id=J.Str(row,"id");
+                string title=ClaudeClient.WindowTitle(id);
+                double used=J.Num(row,"used"),reset=J.Num(row,"resetAt");
+                if(ClaudeClient.Expired(row,s.Now))Row(b,title,"等待更新","已过重置时间",true);
+                else Meter(b,title,Num(100-used)+"%",100-used,"已用 "+Num(used)+"%"+
+                    (reset>0?" · "+Time(reset)+" 重置":""),old);
+            }
+            if(windows.Length==0)Row(b,"Claude Code 额度","未返回");
+            var extra=J.Obj(d,"extra");
+            if(J.Bool(extra,"enabled")){
+                string cur=J.Str(extra,"currency","USD");
+                double used=J.Num(extra,"used"),limit=J.Num(extra,"limit");
+                Row(b,"额外按量计费",ClaudeClient.FormatMoney(used,cur)+(limit>0?" / "+ClaudeClient.FormatMoney(limit,cur):""),"",old);
+            }
+            b.Append("</article>");
+        }
         static string Resource(D row){
             string id=J.Str(row,"id");
             switch(id){

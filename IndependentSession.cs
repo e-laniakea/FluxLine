@@ -101,6 +101,7 @@ namespace Laniakea {
         internal const string GrantUrl="https://platform.openai.com/settings/organization/billing/credit-grants";
         readonly string folder;
         readonly object gate=new object();
+        readonly SemaphoreSlim initGate=new SemaphoreSlim(1,1);
         ChromePipe pipe;
         bool disposed;
         internal IndependentSession():this(QuotaProfile.Folder){}
@@ -158,13 +159,22 @@ namespace Laniakea {
                         active=pipe;
                     }
                     if(active==null){
-                        QuotaProfile.CheckFolder(folder,false);
-                        var launched=QuotaProfile.WithChrome(path=>new ChromePipe(path,folder));
-                        lock(gate){
-                            if(disposed){launched.Dispose();throw new OperationCanceledException();}
-                            pipe=active=launched;
-                        }
-                        await active.Call("Browser.getVersion",null,null,token).ConfigureAwait(false);
+                        await initGate.WaitAsync(token).ConfigureAwait(false);
+                        try{
+                            lock(gate){
+                                if(disposed)throw new OperationCanceledException();
+                                active=pipe;
+                            }
+                            if(active==null){
+                                QuotaProfile.CheckFolder(folder,false);
+                                var launched=QuotaProfile.WithChrome(path=>new ChromePipe(path,folder));
+                                lock(gate){
+                                    if(disposed){launched.Dispose();throw new OperationCanceledException();}
+                                    pipe=active=launched;
+                                }
+                                await active.Call("Browser.getVersion",null,null,token).ConfigureAwait(false);
+                            }
+                        }finally{initGate.Release();}
                     }
                     try{
                         return grants
@@ -210,7 +220,7 @@ namespace Laniakea {
                         observed=J.Str(frame,"loaderId");stableSince=timer.ElapsedMilliseconds;
                     }
                     if(Allowed(page,url)){
-                        if(timer.ElapsedMilliseconds-stableSince>=1800)break;
+                        if(timer.ElapsedMilliseconds-stableSince>=800)break;
                     }else if(url!=""&&url!="about:blank"){
                         if(timer.ElapsedMilliseconds>=6000)return Failed(Status(url));
                     }else if(timer.ElapsedMilliseconds>=15000)return Failed("network");

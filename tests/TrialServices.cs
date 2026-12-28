@@ -21,18 +21,20 @@ namespace Laniakea {
                 owner.Closes++;
             }
         }
-        public int Starts,Closes,Chats,Clis,Logins,ExchangeDelayMs;
+        public int Starts,Closes,Chats,Clis,Claudes,Logins,ExchangeDelayMs;
         public string Interrupt="",GrantInterrupt="";
         public string Credits="300";
         public string GrantCents="3521";
         public readonly List<string> Requests=new List<string>();
         public readonly List<LoginTarget> LoginTargets=new List<LoginTarget>();
+        public readonly List<QuotaAlert> FiredAlerts=new List<QuotaAlert>();
         public bool SimulateSlowChat,BlockWeb;
         public readonly TaskCompletionSource<bool> Supplement=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         public IQuotaSession OpenSession(){Starts++;return new Session(this);}
         public async Task<string> Exchange(string json,CancellationToken token){
             var d=J.Parse(json);
-            var page=J.Str(d,"page");Requests.Add(page);
+            var page=J.Str(d,"page");
+            lock(Requests)Requests.Add(page);
             token.ThrowIfCancellationRequested();
             if(BlockWeb)await Task.Delay(10000,token);
             if(ExchangeDelayMs>0)await Task.Delay(ExchangeDelayMs,token).ConfigureAwait(false);
@@ -63,9 +65,22 @@ namespace Laniakea {
         internal TrayServices Create(long at)=>new TrayServices{
             Login=(target,quitting)=>{Logins++;LoginTargets.Add(target);return Task.CompletedTask;},
             CreateSession=OpenSession,
-            Detect=()=>new SetupInfo{Codex=true,Agy=true,Chrome=true,Moved=false,Profile=true},
+            Detect=()=>new SetupInfo{Codex=true,Agy=true,Claude=true,Chrome=true,Moved=false,Profile=true},
+            Notify=alert=>FiredAlerts.Add(alert),
             Cli=token=>{
                 Clis++;return Task.FromResult(AgyUsage.Parse("Gemini Models\tWeekly Limit Remaining\t90%"));
+            },
+            Claude=token=>{
+                Claudes++;
+                return Task.FromResult(new D{
+                    ["at"]=at,["status"]="ok",["plan"]="max_20x",
+                    ["windows"]=new[]{
+                        new D{["id"]="5h",["used"]=64.0,["minutes"]=300,["resetAt"]=at+118*60000L},
+                        new D{["id"]="week",["used"]=22.0,["minutes"]=10080,["resetAt"]=at+4*86400000L},
+                        new D{["id"]="sonnet",["used"]=14.0,["minutes"]=10080,["resetAt"]=at+4*86400000L}
+                    },
+                    ["extra"]=new D{["enabled"]=true,["used"]=1250.0,["limit"]=5000.0,["currency"]="USD"}
+                });
             },
             Chat=async(token,publish,salt,id)=>{
                 Chats++;
@@ -113,19 +128,24 @@ namespace Laniakea {
             }
             preferences.Reset();
             if(preferences.IntervalMinutes!=360||preferences.Configured)throw new Exception("Reset must clear interval");
-            for(int i=0;i<16;i++){
+            for(int i=0;i<32;i++){
                 var choices=(Sources)i;
                 preferences.Save(choices,false);
                 var read=new Preferences(dir);
                 if(read.Enabled!=choices||!read.Configured||read.Paused)throw new Exception("Lost sources");
-                var automatic=choices.Automatic(true,false,10,1,1,1,1);
+                var automatic=choices.Automatic(true,false,10,1,1,1,1,1);
                 if(automatic!=choices)throw new Exception("An unselected service would run");
-                if(choices.Automatic(false,false,10,1,1,1,1).Any(Sources.Chrome)||choices.Automatic(true,true,10,1,1,1,1).Any(Sources.Chrome))
+                if(choices.Automatic(false,false,10,1,1,1,1,1).Any(Sources.Chrome)||choices.Automatic(true,true,10,1,1,1,1,1).Any(Sources.Chrome))
                     throw new Exception("Headless browser must respect pause and readiness");
             }
-            if(Sources.All.Automatic(true,false,10,12,13,11,10)!=Sources.Grants||
-                Sources.All.Automatic(true,false,10,12,13,11,11)!=Sources.None||
-                Sources.All.Automatic(false,false,10,12,13,11,10)!=Sources.None)
+            preferences.Save(Sources.All,false);
+            preferences.SaveUi(strip:true,alerts:false,x:120.5,y:240.5);
+            var uiRead=new Preferences(dir);
+            if(!uiRead.StripVisible||uiRead.AlertsEnabled||Math.Abs(uiRead.StripLeft-120.5)>0.2||Math.Abs(uiRead.StripTop-240.5)>0.2)
+                throw new Exception("Strip/alert preferences did not persist");
+            if(Sources.All.Automatic(true,false,10,12,13,11,10,14)!=Sources.Grants||
+                Sources.All.Automatic(true,false,10,12,13,11,11,14)!=Sources.None||
+                Sources.All.Automatic(false,false,10,12,13,11,10,14)!=Sources.None)
                 throw new Exception("Billing and web clocks must follow readiness");
             preferences.Pause();
             if(!new Preferences(dir).Paused)throw new Exception("Takeover forgotten after restart");
@@ -134,8 +154,8 @@ namespace Laniakea {
             File.WriteAllText(Path.Combine(dir,"settings.json"),"{bad");
             if(new Preferences(dir).Configured)throw new Exception("Broken preferences should show setup");
             preferences.Reset();
-            if(new Preferences(dir).Configured)throw new Exception("Reset preferences");
-            Console.WriteLine("OK  16 consent combinations, legacy compatibility, custom intervals, pause, and reset");
+            if(new Preferences(dir).Configured||preferences.StripVisible||!preferences.AlertsEnabled)throw new Exception("Reset preferences");
+            Console.WriteLine("OK  32 consent combinations, strip/alert prefs, legacy compatibility, custom intervals, pause, and reset");
         }
     }
 }

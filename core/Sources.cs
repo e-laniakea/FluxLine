@@ -8,19 +8,23 @@ using D=System.Collections.Generic.Dictionary<string,object>;
 namespace Laniakea {
     [Flags]
     internal enum Sources {
-        None=0, Codex=1, Google=2, Agy=4, Grants=8,
-        ChatTab=Codex|Grants, GoogleTab=Google|Agy, Chrome=Google|Grants, All=ChatTab|GoogleTab
+        None=0, Codex=1, Google=2, Agy=4, Grants=8, Claude=16,
+        ChatTab=Codex|Grants, GoogleTab=Google|Agy, Chrome=Google|Grants, All=ChatTab|GoogleTab|Claude
     }
 
     internal static class SourceRules {
         internal static bool Any(this Sources selected,Sources mask)=>(selected&mask)!=0;
+        internal static int PlatformCount(this Sources selected)=>
+            (selected.Any(Sources.GoogleTab)?1:0)+(selected.Any(Sources.ChatTab)?1:0)+(selected.Any(Sources.Claude)?1:0);
+        internal static bool MultiPlatform(this Sources selected)=>selected.PlatformCount()>=2;
         internal static bool UseChat(this Sources selected,bool preferChat)=>
-            selected.Any(Sources.ChatTab)&&(preferChat||!selected.Any(Sources.GoogleTab));
+            selected.Any(Sources.ChatTab)&&(preferChat||(!selected.Any(Sources.GoogleTab)&&!selected.Any(Sources.Claude)));
 
-        internal static Sources Automatic(this Sources selected,bool webReady,bool paused,long now,long chat,long cli,long web,long grants){
+        internal static Sources Automatic(this Sources selected,bool webReady,bool paused,long now,long chat,long cli,long web,long grants,long claude=long.MaxValue){
             Sources due=Sources.None;
             if(now>=chat)due|=Sources.Codex;
             if(now>=cli)due|=Sources.Agy;
+            if(now>=claude)due|=Sources.Claude;
             if(webReady&&!paused&&now>=web)due|=Sources.Google;
             if(webReady&&!paused&&now>=grants)due|=Sources.Grants;
             return due&selected;
@@ -32,11 +36,17 @@ namespace Laniakea {
         readonly string path;
         internal const int DefaultMinutes=360;
         internal static bool ValidInterval(object value)=>value is int minutes&&minutes>=5&&minutes<=1440;
+        internal static bool ValidCoord(double value)=>!double.IsNaN(value)&&!double.IsInfinity(value)&&value>=-32768&&value<=32768;
         internal int IntervalMinutes {get;private set;}=DefaultMinutes;
         internal long WebInterval=>IntervalMinutes*60000L;
         internal Sources Enabled {get;private set;}
         internal bool Configured {get;private set;}
         internal bool Paused {get;private set;}
+        internal bool StripVisible {get;private set;}
+        internal bool AlertsEnabled {get;private set;}=true;
+        internal double StripLeft {get;private set;}=double.NaN;
+        internal double StripTop {get;private set;}=double.NaN;
+
         internal Preferences(string dir){
             path=Path.Combine(dir,"settings.json");
             try{
@@ -50,16 +60,41 @@ namespace Laniakea {
                     if(!ValidInterval(minutes))return;
                     IntervalMinutes=(int)minutes;
                 }
+                if(d.TryGetValue("strip",out var strip)&&strip is bool sv)StripVisible=sv;
+                if(d.TryGetValue("alerts",out var alerts)&&alerts is bool av)AlertsEnabled=av;
+                if(d.TryGetValue("stripX",out _)&&d.TryGetValue("stripY",out _)){
+                    double x=J.Num(d,"stripX",double.NaN),y=J.Num(d,"stripY",double.NaN);
+                    if(ValidCoord(x)&&ValidCoord(y)){StripLeft=x;StripTop=y;}
+                }
                 Enabled=(Sources)mask;Paused=(bool)pause;Configured=true;
             }catch(Exception){ /* show the setup screen instead */ }
+        }
+        D Build(Sources enabled,bool paused,int minutes){
+            var d=new D{
+                ["version"]=1,["sources"]=(int)enabled,["paused"]=paused,["intervalMinutes"]=minutes,
+                ["strip"]=StripVisible,["alerts"]=AlertsEnabled
+            };
+            if(ValidCoord(StripLeft)&&ValidCoord(StripTop)){
+                d["stripX"]=Math.Round(StripLeft,1);
+                d["stripY"]=Math.Round(StripTop,1);
+            }
+            return d;
         }
         internal void Save(Sources enabled,bool paused,int? intervalMinutes=null){
             if((enabled&~Sources.All)!=0)throw new ArgumentOutOfRangeException(nameof(enabled));
             int minutes=intervalMinutes??IntervalMinutes;
             if(!ValidInterval(minutes))throw new ArgumentOutOfRangeException(nameof(intervalMinutes));
-            J.Write(path,new D{["version"]=1,["sources"]=(int)enabled,["paused"]=paused,["intervalMinutes"]=minutes});
+            J.Write(path,Build(enabled,paused,minutes));
             IntervalMinutes=minutes;
             Enabled=enabled;Paused=paused;Configured=true;
+        }
+        internal void SaveUi(bool? strip=null,bool? alerts=null,double? x=null,double? y=null){
+            if(strip.HasValue)StripVisible=strip.Value;
+            if(alerts.HasValue)AlertsEnabled=alerts.Value;
+            if(x.HasValue&&y.HasValue&&ValidCoord(x.Value)&&ValidCoord(y.Value)){
+                StripLeft=x.Value;StripTop=y.Value;
+            }
+            if(Configured)J.Write(path,Build(Enabled,Paused,IntervalMinutes));
         }
         internal void Pause(){
             Paused=true; // Also stop in memory if this disk is read-only.
@@ -68,6 +103,7 @@ namespace Laniakea {
         internal void Reset(){
             IntervalMinutes=DefaultMinutes;
             Enabled=Sources.None;Paused=false;Configured=false;
+            StripVisible=false;AlertsEnabled=true;StripLeft=double.NaN;StripTop=double.NaN;
             if(File.Exists(path))File.Delete(path);
         }
     }

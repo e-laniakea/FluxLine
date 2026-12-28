@@ -61,10 +61,16 @@ namespace Laniakea
         }
         void Restore(D saved) {
             if(saved.TryGetValue("showChat",out var selection)&&selection is bool)state["showChat"]=selection;
+            string tab=J.Str(saved,"activeTab");
+            if(tab=="overview"||tab=="google"||tab=="chatgpt"||tab=="claude")state["activeTab"]=tab;
             var grants=GrantUsage.Restore(J.Obj(saved,"grants"));
             if(grants.Count>0)state["grants"]=grants;
             var chat=ChatUsage.Restore(J.Obj(saved,"chatgpt"));
             if(chat.Count>0)state["chatgpt"]=chat;
+            var claude=ClaudeClient.Restore(J.Obj(saved,"claude"));
+            if(claude.Count>0)state["claude"]=claude;
+            var alerts=QuotaAlerts.Restore(J.Obj(saved,"alerts"));
+            if(alerts.Count>0)state["alerts"]=alerts;
             if(J.Str(saved,"browser")=="edge") state["browser"]="edge";
             if(saved.ContainsKey("lastRun")) {
                 try {
@@ -198,6 +204,39 @@ namespace Laniakea
             lock(sync)if(!state.ContainsKey("showChat")||J.Bool(state,"showChat")!=selected)
                 Write(new D(state){["showChat"]=selected});
         }
+        internal void SelectTab(string tab){
+            if(tab!="overview"&&tab!="google"&&tab!="chatgpt"&&tab!="claude")return;
+            lock(sync){
+                bool isChat=tab=="chatgpt";
+                if(J.Str(state,"activeTab")==tab&&state.ContainsKey("showChat")&&J.Bool(state,"showChat")==isChat)return;
+                Write(new D(state){["activeTab"]=tab,["showChat"]=isChat});
+            }
+        }
+        internal void SetClaude(D result){
+            var current=ClaudeClient.Restore(result);
+            if(J.Str(current,"status")!="ok"||J.Num(current,"at")<=0)throw new ArgumentException("无效的 Claude 额度记录");
+            lock(sync)Write(new D(state){["claude"]=current});
+        }
+        internal void ClaudeFailed(string reason){
+            lock(sync){
+                var old=J.Obj(state,"claude");
+                var prior=(Identity.Temporary(reason)||reason=="rateLimit")&&J.Num(old,"at")>0?new D(old):new D();
+                prior["status"]=reason;
+                Write(new D(state){["claude"]=ClaudeClient.Restore(prior)});
+            }
+        }
+        internal D AlertsState(){
+            lock(sync)return QuotaAlerts.Restore(J.Obj(state,"alerts"));
+        }
+        internal void SetAlertsState(D map){
+            var clean=QuotaAlerts.Restore(map);
+            lock(sync){
+                if(J.Json(J.Obj(state,"alerts"))==J.Json(clean))return;
+                var next=new D(state);
+                if(clean.Count>0)next["alerts"]=clean;else next.Remove("alerts");
+                Write(next);
+            }
+        }
         internal void SetGrants(D result){
             lock(sync){
                 var fresh=GrantUsage.Restore(result);
@@ -314,6 +353,7 @@ namespace Laniakea
         static void Remove(D target,Sources mask){
             if(mask.Any(Sources.Codex))target.Remove("chatgpt");
             if(mask.Any(Sources.Grants))target.Remove("grants");
+            if(mask.Any(Sources.Claude))target.Remove("claude");
             if(mask.Any(Sources.Agy))target["agy"]=new D();
             if(!mask.Any(Sources.Google))return;
             foreach(var key in new[]{"displayName","webOwner","webReport","backgroundRun"})target.Remove(key);
