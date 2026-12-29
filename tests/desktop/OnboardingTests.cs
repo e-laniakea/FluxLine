@@ -117,8 +117,8 @@ namespace Laniakea {
                         Assert(Has("461"),"Concurrent Google credits missing");
 
                         panel.ShowSettings();
-                        Assert(Has("数据来源")&&Has("自动刷新")&&Has("账号与常规")&&!Has("高级设置")&&!Has("局域网共享"),
-                            "Settings should be single-layer and lean");
+                        Assert(Has("常规")&&Has("资源 2/5")&&Has("显示与提醒")&&Has("刷新与系统")&&!Has("本机自动读取")&&!Has("高级设置")&&!Has("局域网共享"),
+                            "General settings tab should be concise and exclude provider list");
                         int beforeSharing=fake.Requests.Count;
                         Click("手机同步");
                         Assert(Has("使用 GitHub 账号同步手机")&&Has("登录并开启同步")&&!Has("复制快捷链接"),"Do not share before GitHub login");
@@ -133,7 +133,7 @@ namespace Laniakea {
                         Assert(!panel.Configuring&&!Has("复制快捷链接"),"Tray activation must not reopen secrets");
                         tray.OpenPairing();Click("停止同步并清空云端快照");
                         Assert(Has("确认停止并清空"),"Cloud cleanup needs confirmation");
-                        Click("取消");Assert(Has("数据来源"),"Cancel from StopSync should return to Settings home");
+                        Click("取消");Assert(Has("显示与提醒"),"Cancel from StopSync should return to Settings general tab");
                         Click("手机同步");Click("完成");
                         Assert(!panel.Configuring&&fake.Requests.Count==beforeSharing,"Done should return to dashboard without extra queries");
                         panel.CloudReady=ready;panel.CloudEnabled=running;panel.CloudLink=link;panel.CloudUser=user;
@@ -141,9 +141,7 @@ namespace Laniakea {
                         await tray.SaveSources(Sources.Google|Sources.Grants|Sources.Codex,false,360);
                         tray.Tick();
                         panel.ShowSettings();
-                        Click("Codex 来源");
-                        for(int i=0;i<20&&new Preferences(root).Enabled.Any(Sources.Codex);i++)await Task.Delay(25);
-                        Assert(!new Preferences(root).Enabled.Any(Sources.Codex)&&panel.Configuring,"Toggling source off must persist and stay on settings");
+                        Assert(Has("资源 3/5"),"Resources tab badge should reflect enabled count");
                         Click("刷新间隔 30 分钟");
                         for(int i=0;i<20&&new Preferences(root).IntervalMinutes!=30;i++)await Task.Delay(25);
                         Assert(new Preferences(root).IntervalMinutes==30&&panel.Configuring,"Segmented interval pill did not persist");
@@ -156,18 +154,26 @@ namespace Laniakea {
                         Click("预警与重置通知");
                         Assert(new Preferences(root).AlertsEnabled,"Alerts toggle on did not persist");
 
+                        Click("切换到资源管理");
+                        Assert(Has("本机自动读取")&&Has("网页与账单渠道")&&Has("Google 账号")&&Has("Flow Music")&&Has("OpenAI 账单"),
+                            "Resources tab must display grouped providers with inline account chips");
+                        Click("Codex 来源");
+                        for(int i=0;i<20&&new Preferences(root).Enabled.Any(Sources.Codex);i++)await Task.Delay(25);
+                        Assert(!new Preferences(root).Enabled.Any(Sources.Codex)&&panel.Configuring&&Has("资源 2/5"),
+                            "Toggling source off must persist, update badge, and stay on Resources tab");
+
                         int beforeLoginReqs=fake.Requests.Count;
                         Click("登录与换号");
                         Assert(fake.Logins==1&&fake.LoginTargets.Last()==LoginTarget.Google&&!panel.IsVisible,"Google login launch failed");
                         done.SetResult(true);
                         for(int i=0;i<50&&fake.Requests.Count==beforeLoginReqs;i++)await Task.Delay(20);
                         done=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                        panel.ShowSettings();beforeLoginReqs=fake.Requests.Count;Click("登录 Flow Music");
+                        panel.ShowSettings();Click("切换到资源管理");beforeLoginReqs=fake.Requests.Count;Click("登录 Flow Music");
                         Assert(fake.Logins==2&&fake.LoginTargets.Last()==LoginTarget.FlowMusic,"Flow Music login stayed separate");
                         done.SetResult(true);
                         for(int i=0;i<50&&fake.Requests.Count==beforeLoginReqs;i++)await Task.Delay(20);
                         done=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-                        panel.ShowSettings();beforeLoginReqs=fake.Requests.Count;Click("登录 OpenAI");
+                        panel.ShowSettings();Click("切换到资源管理");beforeLoginReqs=fake.Requests.Count;Click("登录 OpenAI");
                         Assert(fake.Logins==3&&fake.LoginTargets.Last()==LoginTarget.OpenAI,"OpenAI billing login route");
                         done.SetResult(true);
                         for(int i=0;i<50&&fake.Requests.Count==beforeLoginReqs;i++)await Task.Delay(20);

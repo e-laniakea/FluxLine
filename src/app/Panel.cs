@@ -320,7 +320,16 @@ namespace Laniakea {
                 if(setup==SetupPage.Cloud&&CloudBusy?.Invoke()!=true)ReturnToBoard();
             };
             PreviewKeyDown+=(s,e)=>{
-                if(Configuring){if(e.Key==Key.Escape){SetupBack();e.Handled=true;}return;}
+                if(Configuring){
+                    if(e.Key==Key.Escape){SetupBack();e.Handled=true;}
+                    else if(setup==SetupPage.Home&&!welcome&&(e.Key==Key.Left||e.Key==Key.Right)&&
+                            Keyboard.Modifiers==ModifierKeys.None&&!(e.OriginalSource is TextBoxBase)){
+                        setupTab=setupTab==SetupTab.General?SetupTab.Resources:SetupTab.General;
+                        SetupView(SetupPage.Home);
+                        e.Handled=true;
+                    }
+                    return;
+                }
                 if(e.Key==Key.Escape){if(page>0)Back();else Hide();e.Handled=true;}
                 else if((e.Key==Key.Left||e.Key==Key.Right)&&Keyboard.Modifiers==ModifierKeys.None&&
                         !(e.OriginalSource is TextBoxBase)){

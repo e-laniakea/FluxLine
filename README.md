@@ -64,8 +64,8 @@
 
 ### 快速开始
 
-1. **Windows 电脑**：从 [Releases](https://github.com/e-laniakea/Laniakea/releases/latest) 下载 `Laniakea-3.6.18-win-x64.exe` 双击运行。
-2. **手机同步（可选）**：在电脑托盘点击 **「手机同步」** 登录 GitHub；Android 安装 `Laniakea-3.6.18-Android.apk` 点「使用 GitHub 一键登录」（或扫码），iPhone 直接相机扫码在 Safari 中「添加到主屏幕」即可（详见 [手机同步指南](docs/MOBILE.md)）。
+1. **Windows 电脑**：从 [Releases](https://github.com/e-laniakea/Laniakea/releases/latest) 下载 `Laniakea-3.6.19-win-x64.exe` 双击运行。
+2. **手机同步（可选）**：在电脑托盘点击 **「手机同步」** 登录 GitHub；Android 安装 `Laniakea-3.6.19-Android.apk` 点「使用 GitHub 一键登录」（或扫码），iPhone 直接相机扫码在 Safari 中「添加到主屏幕」即可（详见 [手机同步指南](docs/MOBILE.md)）。
 
 ### 支持的数据来源
 

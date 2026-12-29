@@ -158,7 +158,7 @@ namespace Laniakea {
             bool webOAuth=url.StartsWith(WebBase.TrimEnd('/')+"/login/",StringComparison.OrdinalIgnoreCase);
             var req=(HttpWebRequest)WebRequest.Create(url);
             req.Method=method;
-            req.UserAgent="Laniakea/3.6.18";
+            req.UserAgent="Laniakea/3.6.19";
             req.Accept=webOAuth?"application/json":"application/vnd.github+json";
             if(!webOAuth)req.Headers["X-GitHub-Api-Version"]="2022-11-28";
             if(!string.IsNullOrEmpty(token))req.Headers[HttpRequestHeader.Authorization]="Bearer "+token;

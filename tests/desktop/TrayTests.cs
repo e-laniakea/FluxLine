@@ -194,7 +194,10 @@ namespace Laniakea {
                 p.CloudUser=()=>"e-laniakea";
                 p.CloudStatus=()=>"@e-laniakea · 最近同步 15:30";
                 p.CloudLink=()=>"https://e-laniakea.github.io/Laniakea/#gh=0123456789abcdef0123456789abcdef.gho_"+new string('A',36);
-                p.OpenSetup(new SetupInfo{Codex=true,Agy=true,Claude=true,Chrome=true,Profile=true},false,false);capture("settings");
+                p.OpenSetup(new SetupInfo{Codex=true,Agy=true,Claude=false,Chrome=true,Profile=true},false,false);capture("settings");
+                p.SetTheme(false,false);capture("settings-light");p.SetTheme(true,false);
+                p.OpenResources();capture("settings-resources");
+                p.SetTheme(false,false);capture("settings-resources-light");p.SetTheme(true,false);
                 p.OpenCloud();capture("pairing-test");
                 p.EndSetup(false);p.UpdateView(snap,false,"","",snap.Due);
                 p.Navigate(1);capture("limits");p.Navigate(2);capture("more");

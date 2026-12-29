@@ -1,6 +1,6 @@
-﻿# Laniakea 3.6.18 · 使用指南
+﻿# Laniakea 3.6.19 · 使用指南
 
-> 升级前请先右键托盘图标退出旧版，再运行 `Laniakea-3.6.18-win-x64.exe`，已有 3.6 配置会自动沿用。
+> 升级前请先右键托盘图标退出旧版，再运行 `Laniakea-3.6.19-win-x64.exe`，已有 3.6 配置会自动沿用。
 
 ## 日常操作
 
@@ -18,7 +18,7 @@
 ## 手机远程查看（Android & iPhone）
 
 1. 电脑端右键托盘图标 → **「手机同步」**，使用 GitHub 账号登录开启同步（无需任何服务器部署，详见 [MOBILE.md](MOBILE.md)）。
-2. **Android**：安装 `Laniakea-3.6.18-Android.apk`，点击「使用 GitHub 一键登录」或扫描电脑二维码即可同步。
+2. **Android**：安装 `Laniakea-3.6.19-Android.apk`，点击「使用 GitHub 一键登录」或扫描电脑二维码即可同步。
 3. **iPhone**：用系统相机扫电脑二维码在 Safari 打开，点「分享 → 添加到主屏幕」即成全屏 App。
 
 ## 重置与移除
