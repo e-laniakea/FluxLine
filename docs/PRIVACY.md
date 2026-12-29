@@ -6,7 +6,7 @@ Laniakea 为纯本地工具（配合自部署的个人 Cloudflare Worker 可选�
 
 - **不注入日常 Chrome**：不再包含任何浏览器扩展或 Native Messaging 主机，不读取、复制或修改你日常浏览器的历史、扩展或登录凭据。
 - **专用登录与无头并发采集**：点击「登录与换号」「登录 Flow Music」或「登录 OpenAI」，桌面端会拉起官方签名验证通过的 Google Chrome（禁用扩展，不使用远程调试端口）并将站点数据单独保存在 `%LOCALAPPDATA%\Laniakea\3.6\LaniakeaQuotaProfile`。平时后台与手动刷新按需启动无界面的 Chrome（绑定 Windows Job Object 确保退出无残留），通过私有匿名管道并发采集预设固定页面 ID 后立即关闭，绝不开放本机 HTTP 监听端口。
-- **严格 URL 与文档隔离**：专用页面读取脚本 `readers/read-page.js` 与 `readers/grant-page.js` 只允许命中预设官方 HTTPS 页面且仅在非嵌套的后台受控页面内读取公开可见指标。
+- **严格 URL 与文档隔离**：专用页面读取脚本 `src/readers/read-page.js` 与 `src/readers/grant-page.js` 只允许命中预设官方 HTTPS 页面且仅在非嵌套的后台受控页面内读取公开可见指标。
 - **OpenAI API 赠金**：在相同专用 Chrome 资料下访问 OpenAI Platform 组织账单页，仅提取可用余额、发放总额、起止日期及权限状态；登录失败或无权限会准确提示，不用旧读数掩盖错误。
 
 ## 本地客户端与脱敏缓存
@@ -14,7 +14,7 @@ Laniakea 为纯本地工具（配合自部署的个人 Cloudflare Worker 可选�
 - **Claude Code**：启用后仅以只读方式读取 `%USERPROFILE%\.claude\.credentials.json` 中的 `accessToken` 与套餐等级，向官方 `https://api.anthropic.com/api/oauth/usage` 查询用量；**绝不读取、存储、日志记录或消耗 `refreshToken`**，绝不持久化任何令牌到 `tray_usage.json`。
 - **Codex / Antigravity**：仅调用通过数字签名校验的官方客户端；Codex 任务只保留启用/暂停计数，邮箱仅在本地结合随机盐与套餐类型做 SHA-256 摘要用于切换账号识别。
 - **本地文件位置（`%LOCALAPPDATA%\Laniakea\3.6`）**：
-  - `settings.json`：已启用的来源掩码、刷新间隔分钟数、暂停标记、悬浮条开关/坐标与通知开关。
+  - `settings.json`：已启用的来源掩码、界面风格（`uiStyle`）、刷新间隔分钟数、暂停标记、悬浮条开关/坐标与通知开关。
   - `tray_usage.json`：最近读数、随机盐、脱敏身份摘要、各页面状态、选中标签与通知去重水位（仅含数值与时间戳，不含个人标识）。
   - `cloud-v1.dpapi`：通过 Windows DPAPI（当前用户作用域）加密保存的 Cloudflare 写入令牌与配对种子。
   - 开机启动项（默认关闭）：当前用户注册表 `Software\Microsoft\Windows\CurrentVersion\Run` 下的 `Laniakea.Tray.v36`。

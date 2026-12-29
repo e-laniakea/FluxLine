@@ -1,71 +1,108 @@
-# Laniakea 3.6.15
+<div align="center">
 
-精炼高效的 Windows 托盘与云端多平台 AI 额度看板。自动静默刷新已启用的 **Claude Code**、**Codex**、**Google 网页**、**Antigravity** 与 **OpenAI Platform API 赠金** 额度；手机通过 Cloudflare 加密同步查看快照，电脑在线时可远程触发刷新。
+<img src="src/assets/star.png" width="56" alt="Laniakea" />
 
-单击托盘图标查看自适应看板，或开启**桌面悬浮条**（零点击常驻迷你剩余额度胶囊）；右键菜单提供「打开看板」「立即刷新」「桌面悬浮条」「手机配对」「设置」「退出」。
+# Laniakea
 
-![焦点看板（风格 C）](docs/overview.png) ![控制中心（风格 A）](docs/overview-control.png) ![精密星环（风格 B）](docs/overview-ring.png)
+**轻量原生 Windows AI 额度托盘看板**
 
-![Claude Code 看板](docs/claude.png) ![Google 看板](docs/tray.png) ![ChatGPT 看板](docs/chat.png)
+一屏掌握 **Claude Code**、**ChatGPT / Codex**、**Google**、**Antigravity** 与 **OpenAI API 赠金** 剩余配额
 
-![桌面悬浮条深色](docs/strip-dark.png) ![桌面悬浮条浅色](docs/strip-light.png)
+[下载最新版](https://github.com/e-laniakea/Laniakea/releases/latest) · [使用指南](docs/QUICKSTART.md) · [云端同步部署](docs/DEPLOY.md) · [隐私说明](docs/PRIVACY.md) · [Android 客户端](android/README.md)
 
-## 3.6.15 更新
+</div>
 
-- **Apple HIG / Stitch 级视觉重设计 + 三套风格一键切换**：
-  - 全新深/浅霜面玻璃体系（`#16181F`/`#1F222B` 与 `#F5F6F8`/`#FFFFFF`）、同心圆角（`20px → 14px → 10px`）、`ClearType Ideal` 清晰排版与克制单色语义体系（健康状态呈冷银/深炭，仅偏快或低额窗口亮起琥珀/红）。
-  - 顶栏集成 `#29 双影折射五角星` 玻璃徽章、纯净 Apple 分段控制栏与**一键风格切换按钮**（同时支持在设置页切换并持久化）：
-    - **控制中心（Option A）**：全宽水平进度条 + 同行 Pace 节奏提示，极速扫视；
-    - **精密星环（Option B）**：Apple Watch 风格径向环表 + 环上 Pace 时间刻度缺口；
-    - **焦点看板（Option C，默认）**：自动将当前最紧迫 / 消耗最快的窗口抬升至顶部 Hero 焦点大卡，其余平台退居下方极简 Bento 卡片。
-  - 桌面悬浮条同步升级为单色克制玻璃胶囊，仅紧迫平台亮起琥珀指示点。
-- **顶栏多平台总览 + 3px 迷你水位条**：启用 2 个及以上平台时，顶栏分段胶囊自动展示 `总览 | Google | ChatGPT | Claude`，每个平台标签下方内置 3px 迷你剩余水位条；「总览」页将各平台核心 5h/每周进度条聚合为一屏卡片，点击卡片直达对应平台详情。
-- **新增 Claude Code（OAuth 直连）**：自动检测本机 `%USERPROFILE%\.claude\.credentials.json` 中的 `accessToken`（只读、绝不消耗单次刷新令牌 `refreshToken`），直连官方用量接口展示 5 小时 / 每周 / Sonnet 每周剩余百分比及额外按量计费额度；本机未安装 Claude Code 时默认保持关闭与隐藏。
-- **统一剩余 % + Pace 消耗节奏标线 + 等宽数字**：所有额度条统一显示剩余百分比与等宽对齐数字（Tabular Numerals）；5 小时与每周进度条叠加 **2px 垂直时间刻度标线（Pace）**，一眼对比「剩余额度 vs 剩余时间」，并实时提示 `偏快 · 约 X 后耗尽` / `平稳` / `充裕` / `刚重置`。
-- **零点击桌面悬浮条（Option D）+ 动态托盘图标与悬停摘要**：新增可自由拖动、置顶、记忆坐标的迷你悬浮胶囊（`CL 36% · CO 70% · GE 63% | ↻`），点击平台芯片直达对应标签；托盘图标在任一核心剩余跌破 25% / 10% 时动态叠加琥珀/红色指示点，鼠标悬停即显多平台剩余百分比摘要。
-- **Google 抓取 5× 极速并行重构**：底层 CDP 升级为多路复用异步并发管道，常规自动刷新聚焦 7 项核心首页并在登录后 3 路并发采集（耗时从 ~2 分钟缩短至 ~20 秒），AI Studio 与 Gemini API 限额（5 项）改为点开详情时按需查询；无头 Chrome 绑定 Windows Job Object 并在启动时自动降权防管理员权限冲突。
-- **Windows 系统通知（低额预警 + 满血重置）**：任一核心 5h/每周窗口跌破 **20% / 10%**（附预计耗尽时间）或新一轮**满血重置**时，弹出 Windows 原生通知横幅并持久化去重，点击通知直达对应平台；可在设置页一键开关。
+---
 
-## 个人云同步快速开始
+### 界面预览 · 三套风格一键切换
 
-1. 从发布页下载 `Laniakea-3.6.15-Cloud-win-x64.zip` 并完整解压。已在这台电脑部署过的用户可直接运行新版 `Laniakea-Portable.exe`。
-2. 首次部署双击 `开始部署.cmd`，在官方浏览器页面完成 Cloudflare 授权并启用 `workers.dev` 子域。缺少合格 Node.js / npm 时，脚本会自动下载并按 SHA-256 校验官方便携版。
-3. 右键托盘图标 → **手机配对**（或在看板右上角「⚙」设置页进入）。打开 Android 3.6.15 客户端点「扫码配对」扫描二维码，也可直接使用系统相机在浏览器查看。请勿公开二维码或配对链接。
-4. 电脑每约 15 秒向云端同步状态，手机可远程请求立即刷新。在「设置 → 手机配对 → 停止同步并清空云端快照」可停用同步并删除服务端可读快照；若需作废旧链接，使用 `.\tools\Quick-Deploy.ps1 -Rotate`，见[部署指南](GitHub-部署.md)。
+| 焦点看板（默认） | 控制中心 | 精密星环 |
+| :---: | :---: | :---: |
+| <img src="docs/images/overview-bento.png" width="260" alt="焦点看板" /> | <img src="docs/images/overview-control.png" width="260" alt="控制中心" /> | <img src="docs/images/overview-ring.png" width="260" alt="精密星环" /> |
 
-自托管架构适配 [Cloudflare Workers Free](https://developers.cloudflare.com/workers/platform/pricing/) 与 [SQLite Durable Objects Free](https://developers.cloudflare.com/durable-objects/platform/pricing/)，请留意账户免费配额。
+<details>
+<summary>查看更多截图（浅色主题 · 平台详情 · 桌面悬浮条 · 设置）</summary>
 
-## 首次使用与升级
+<br />
 
-1. 右键托盘图标退出旧版，运行 `Laniakea-3.6.15-win-x64.exe`（或便携包内的 `Laniakea-Portable.exe`）。需要开机自启请在「⚙ 设置 → 开机静默启动」开启；如曾使用 3.5 版，请关闭旧版自启。
-2. 首次启动打开欢迎页：自动检测本机 Codex、Claude Code、Antigravity 与 Chrome 登录资料；可直接点「只看 Codex」，或在首页 / 设置页点击登录 Google（以及可选的 Flow Music、OpenAI Platform）。
-3. 在「⚙ 设置」打开或关闭 5 个来源，选择自动刷新间隔（`30m / 1h / 3h / 6h / 12h`，默认 `6h`，允许通过配置文件使用 5 至 1440 分钟），并按需开关「桌面悬浮条」与「预警与重置通知」。关闭来源后即刻停止其任务并清除对应读数。
+| 焦点看板（浅色） | 控制中心（浅色） | 精密星环（浅色） |
+| :---: | :---: | :---: |
+| <img src="docs/images/overview-bento-light.png" width="260" alt="焦点看板浅色" /> | <img src="docs/images/overview-control-light.png" width="260" alt="控制中心浅色" /> | <img src="docs/images/overview-ring-light.png" width="260" alt="精密星环浅色" /> |
 
-[首次使用与移除](先读我.txt) · [本地数据与隐私说明](PRIVACY.md) · [Android 使用说明](android/README.md)
+| Claude Code | Google | ChatGPT |
+| :---: | :---: | :---: |
+| <img src="docs/images/claude.png" width="260" alt="Claude Code" /> | <img src="docs/images/google.png" width="260" alt="Google" /> | <img src="docs/images/chatgpt.png" width="260" alt="ChatGPT" /> |
 
-## 自动查询范围
+<p align="center">
+  <img src="docs/images/strip-dark.png" height="44" alt="桌面悬浮条深色" />
+  &nbsp;&nbsp;
+  <img src="docs/images/strip-light.png" height="44" alt="桌面悬浮条浅色" />
+</p>
 
-| 来源 | 需要什么 | 自动查询内容 |
+<p align="center">
+  <img src="docs/images/settings.png" width="260" alt="设置面板" />
+</p>
+
+</details>
+
+---
+
+### 核心特性
+
+- **极简纯原生**：基于 .NET Framework 4.8 WPF，单文件可执行程序仅 `~490 KB`，零 Electron / WebView2，无需安装浏览器插件。
+- **三套风格 + 深浅自适应**：顶栏一键切换「焦点看板 / 控制中心 / 精密星环」，克制单色语义体系，仅消耗偏快或低额窗口亮起提醒。
+- **统一剩余 % + 节奏预判**：所有窗口统一展示剩余百分比与 **Pace 时间基准标线**，实时提示偏快预计耗尽时间。
+- **零打扰常驻与提醒**：支持置顶桌面悬浮条、托盘低额红/黄点状态指示，以及 Windows 原生低额预警与满血重置通知。
+- **端到端加密云同步（可选）**：自托管至个人 Cloudflare Workers，手机通过 Android 客户端或浏览器扫码远程查看与触发刷新。
+
+---
+
+### 快速开始
+
+1. **仅电脑桌面使用**：前往 [Releases](https://github.com/e-laniakea/Laniakea/releases/latest) 下载 `Laniakea-3.6.15-win-x64.exe`，退出旧版托盘后双击运行。
+2. **手机远程同步**：下载 `Laniakea-3.6.15-Cloud-win-x64.zip` 解压，双击 `开始部署.cmd` 完成 Cloudflare 授权，随后在托盘菜单点击「手机配对」扫码即可（详见 [云端部署指南](docs/DEPLOY.md)）。
+
+### 支持的数据来源
+
+| 来源 | 接入方式 | 展示内容 |
 | --- | --- | --- |
-| Claude Code | 已在终端完成登录的 Claude Code（`%USERPROFILE%\.claude\.credentials.json`） | 5 小时、每周、Sonnet/Opus 每周剩余百分比（含 Pace 节奏标线）与额外按量计费余额 |
-| Codex | 登录 ChatGPT 的官方 Windows 桌面端（验证 `OpenAI\Codex\bin` 数字签名） | 先展示主额度（5 小时/每周剩余与 Pace 标线），再补充额外点数、重置券、计划任务计数与 14 天 Token 用量 |
-| Google 网页 | 正式版 Google Chrome，并在专用登录窗口登录 Google | 常规快刷 7 项（3 路并发）：Gemini、NotebookLM、Google AI 点数、Google One、Flow、Flow Music、Colab；AI Studio / Gemini API 限额 5 项在详情页按需刷新 |
-| Antigravity | 验证通过的官方 CLI（`agy usage`） | 各模型组（Gemini、Claude / GPT）5 小时与每周剩余百分比 |
-| OpenAI API 赠金 | 已安装正式版 Chrome，在同一专用登录窗口登录 OpenAI Platform 并有组织账单权限 | 组织剩余赠金、已用/发放总额、到期日与权限状态，与 Codex、Google 赠金独立展示 |
+| **Claude Code** | 只读本机 OAuth 凭证（不消耗刷新令牌） | 5h / 每周 / Sonnet 剩余 %、Pace 节奏、按量余额 |
+| **ChatGPT / Codex** | 本机官方客户端（签名校验） | 5h / 每周剩余 %、额外点数、计划任务与 14 天用量 |
+| **Google 网页** | 隔离无头 Chrome 3 路并发快刷 | Gemini、NotebookLM、AI 点数、One、Flow、Music、Colab、AI Studio |
+| **Antigravity** | 本机官方 CLI（`agy usage`） | Gemini / Claude / GPT 模型组 5h 与每周剩余 % |
+| **OpenAI API 赠金** | 隔离无头 Chrome 组织账单页 | 剩余赠金、已用 / 总额与到期时间 |
 
-## 开发与验证
+---
 
-在 Windows x64 上安装 .NET Framework 4.8、Visual Studio 2022 C# 工具链（或 Build Tools）与 Node.js 22+：
+### 目录结构
 
-```powershell
-npm.cmd test
-npm.cmd run test:setup
-npm.cmd run test:window
-node cloud/test-protocol.mjs
-npm.cmd run pack:release
-npm.cmd run test:release
-.\tools\Quick-Deploy.ps1 -PackageOnly
+```text
+Laniakea/
+├── src/
+│   ├── app/          # Windows 托盘宿主、WPF 面板、三套风格与云端传输
+│   ├── core/         # 数据模型、Claude/Codex/Agy 客户端、本地存储与预警
+│   ├── readers/      # 隔离无头浏览器页面读取脚本
+│   ├── assets/       # 应用图标资源
+│   ├── Laniakea.csproj
+│   └── app.manifest
+├── cloud/            # Cloudflare Workers + Durable Object 云端同步服务
+├── android/          # Android 扫码查看客户端
+├── scripts/          # 构建、图标生成与 Cloudflare 一键部署脚本
+├── tests/            # 桌面端 C#、页面读取脚本与 PowerShell 自动化测试
+└── docs/             # 部署指南、隐私说明、使用文档与界面截图
 ```
 
-- 默认测试离线运行：使用合成 DOM/响应、模拟 `IQuotaSession` 与桌面窗口验证，输出预览截图至 `dist/checks/`，不访问真实账号或生产云端。
-- Android 构建与验证（需 JDK 11、Android SDK 34、Build Tools 34）：运行 `.\android\build.ps1 -RunTests`，输出 `android/dist/Laniakea-Android.apk`（发布名 `Laniakea-3.6.15-Android.apk`），详见 [Android 说明](android/README.md)。
+---
+
+### 开发与构建
+
+环境要求：Windows x64、.NET Framework 4.8、Visual Studio 2022 Build Tools（C# 工具链）、Node.js 22+。
+
+```powershell
+npm test                                    # 运行全套桌面与页面读取测试
+npm run pack:release                        # 编译独立单文件 EXE 至 release/
+npm run test:release                        # 校验独立 EXE 完整性与自检
+.\scripts\Quick-Deploy.ps1 -PackageOnly     # 打包 Cloudflare 便携部署 ZIP
+```
+
+> 更多测试命令（`npm run test:setup`、`npm run test:window`、`node cloud/test-protocol.mjs`、`.\tests\scripts\NodeBootstrap.ps1`）及 Android 构建说明见 [云端部署指南](docs/DEPLOY.md) 与 [Android 文档](android/README.md)。

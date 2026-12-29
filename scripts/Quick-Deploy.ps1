@@ -8,7 +8,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
 $base=Split-Path -Parent $PSScriptRoot
 $wranglerVersion='4.173.1'
-$files=@('开始部署.cmd','tools\Quick-Deploy.ps1','tools\Deploy-Cloud.ps1','tools\Portable-Node.ps1',
+$files=@('scripts\Quick-Deploy.ps1','scripts\Deploy-Cloud.ps1','scripts\Portable-Node.ps1',
     'cloud\wrangler.jsonc','cloud\worker.mjs','cloud\protocol.mjs','cloud\viewer.html')
 
 function Get-LaniakeaFile([string]$Relative) {
@@ -34,13 +34,15 @@ function New-LaniakeaCloudPackage {
         (Get-Item -LiteralPath $portable).VersionInfo.FileVersion -ne "$version.0") {
         throw '请重新执行 npm.cmd run pack:release 并核对版本。'
     }
-    $manifest=$files+@('GitHub-部署.md','README.md','PRIVACY.md','先读我.txt')
+    $launcher=Get-LaniakeaFile 'scripts\开始部署.cmd'
+    $manifest=$files+@('README.md','docs\DEPLOY.md','docs\PRIVACY.md','docs\QUICKSTART.md')
     foreach ($entry in $manifest) { [void](Get-LaniakeaFile $entry) }
     $out=Join-Path $base "release\$name-Cloud-win-x64.zip"
     $tmp=$out+'.'+[Guid]::NewGuid().ToString('N')+'.tmp'
     $zip=[IO.Compression.ZipFile]::Open($tmp,[IO.Compression.ZipArchiveMode]::Create)
     try {
         [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$portable,'Laniakea-Portable.exe')
+        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,$launcher,'开始部署.cmd')
         foreach ($entry in $manifest) {
             [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,(Get-LaniakeaFile $entry),$entry.Replace('\','/'))
         }
@@ -145,13 +147,18 @@ Write-Host '本配置支持 Workers Free。请核对账户套餐，超出免费�
 Write-Host '电脑将加密上传最近的额度快照。持有配对链接的人可以查看额度并请求刷新。'
 Write-Host '请先右键托盘图标退出旧版。已有 3.6 配置会继续使用，首次部署可能需要浏览器授权。'
 foreach ($file in $files) { [void](Get-LaniakeaFile $file) }
+if (Test-Path -LiteralPath (Join-Path $base '开始部署.cmd') -PathType Leaf) {
+    [void](Get-LaniakeaFile '开始部署.cmd')
+} else {
+    [void](Get-LaniakeaFile 'scripts\开始部署.cmd')
+}
 while (Test-LaniakeaTray) {
     if ((Read-Host '请退出当前 3.6 托盘。退出后按回车继续，输入 Q 取消') -eq 'Q') {throw '部署已取消。'}
 }
 if ($Rotate -and (Test-Path -LiteralPath (Join-Path $env:LOCALAPPDATA 'Laniakea\3.6\cloud-pending.dpapi'))) {
     throw '上次部署未完成。请先运行一次普通部署，再重新轮换。'
 }
-. (Get-LaniakeaFile 'tools\Portable-Node.ps1')
+. (Get-LaniakeaFile 'scripts\Portable-Node.ps1')
 $previousPath=$env:PATH
 $runtime=$null
 $previousAccount=$env:CLOUDFLARE_ACCOUNT_ID
@@ -166,7 +173,7 @@ try {
     if (Test-Path -LiteralPath (Join-Path $base 'Laniakea-Portable.exe') -PathType Leaf) {
         $exe=Get-LaniakeaFile 'Laniakea-Portable.exe'
     } else {
-        [void](Get-LaniakeaFile 'build.cjs')
+        [void](Get-LaniakeaFile 'scripts\build.cjs')
         Write-Host '检测到源码包，正在编译 Windows 程序…'
         & $npm run pack:exe | Out-Host
         if ($LASTEXITCODE -ne 0) { throw '请安装 Visual Studio Build Tools 及 .NET Framework 4.8 桌面开发工具，或改用 Releases 的 Cloud-win-x64.zip。' }
@@ -178,7 +185,7 @@ try {
     Connect-LaniakeaCloud $cli
     if (Test-LaniakeaTray) {throw '看板已被重新打开，请先退出后重试。'}
     Write-Host '正在部署独立的云端看板…'
-    & (Get-LaniakeaFile 'tools\Deploy-Cloud.ps1') -Wrangler $cli -Rotate:$Rotate
+    & (Get-LaniakeaFile 'scripts\Deploy-Cloud.ps1') -Wrangler $cli -Rotate:$Rotate
 } finally {
     Pop-Location
     $env:PATH=$previousPath

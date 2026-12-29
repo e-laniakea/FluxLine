@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $project=Split-Path -Parent $PSScriptRoot
 if (-not ('Laniakea.IconPack' -as [type])) {
-    $renderer=[IO.File]::ReadAllText((Join-Path $project 'ThemeIcon.cs'))
+    $renderer=[IO.File]::ReadAllText((Join-Path $project 'src\app\ThemeIcon.cs'))
     $pack=@'
 namespace Laniakea {
     using System;
@@ -46,5 +46,6 @@ namespace Laniakea {
 '@
     Add-Type -ReferencedAssemblies 'System.dll','System.Drawing.dll' -TypeDefinition ($renderer + [Environment]::NewLine + $pack)
 }
+$assetsDir = Join-Path $project 'src\assets'
 $androidIcon = Join-Path $project 'android\res\drawable-nodpi\icon.png'
-[Laniakea.IconPack]::Build($PSScriptRoot,$androidIcon)
+[Laniakea.IconPack]::Build($assetsDir,$androidIcon)

@@ -21,7 +21,7 @@
 
 - **版本升级**：退出旧版托盘，解压新版后使用原 Windows 用户和原 Cloudflare 账户再运行一次 `开始部署.cmd` 即可保留已有配对；若移动了便携版目录，请到「⚙ 设置」修复开机启动项。
 - **临时清空停用**：在看板「⚙ 设置 → 手机配对 → 停止同步并清空云端快照」并确认（需要联网），恢复同步后原链接继续有效。
-- **链接泄露轮换**：先停止同步并清空，退出托盘后在解压目录运行 `.\tools\Quick-Deploy.ps1 -Rotate` 重新生成密钥并重新绑定受信任设备。
+- **链接泄露轮换**：先停止同步并清空，退出托盘后在解压目录运行 `.\scripts\Quick-Deploy.ps1 -Rotate` 重新生成密钥并重新绑定受信任设备。
 - **永久移除**：在 Cloudflare 控制台删除对应的 Worker 与 Durable Object。
 
 ## 项目维护与 CI 验证
@@ -33,10 +33,10 @@ npm.cmd test
 npm.cmd run test:setup
 npm.cmd run test:window
 node cloud/test-protocol.mjs
-.\tests\NodeBootstrap.ps1
+.\tests\scripts\NodeBootstrap.ps1
 npm.cmd run pack:release
 npm.cmd run test:release
-powershell.exe -NoProfile -File .\tools\Quick-Deploy.ps1 -PackageOnly
+powershell.exe -NoProfile -File .\scripts\Quick-Deploy.ps1 -PackageOnly
 ```
 
-`.github/workflows/verify.yml` 在 Windows runner 上执行上述构建、协议测试、Miniflare Durable Object 回环测试与公开云端 ZIP 打包校验。Android 构建请见 [Android 说明](android/README.md)。
+`.github/workflows/verify.yml` 在 Windows runner 上执行上述构建、协议测试、Miniflare Durable Object 回环测试与公开云端 ZIP 打包校验。Android 构建请见 [Android 说明](../android/README.md)。

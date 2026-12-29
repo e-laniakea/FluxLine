@@ -4,8 +4,8 @@
 param([switch]$Online)
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
-$root=Split-Path -Parent $PSScriptRoot
-. (Join-Path $root 'tools\Portable-Node.ps1')
+$root=Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path $root 'scripts\Portable-Node.ps1')
 $originalPath=$env:PATH
 $originalLocal=$env:LOCALAPPDATA
 $testRoot=Join-Path $root ('obj\测试 Node '+[Guid]::NewGuid().ToString('N').Substring(0,8))

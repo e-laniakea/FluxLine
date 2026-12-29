@@ -3,16 +3,16 @@
   <OutputType>WinExe</OutputType><AssemblyName>Laniakea-Portable</AssemblyName><RootNamespace>Laniakea</RootNamespace>
   <TargetFrameworkVersion>v4.8</TargetFrameworkVersion><PlatformTarget>x64</PlatformTarget><LangVersion>7.3</LangVersion>
   <CodePage>65001</CodePage><ApplicationIcon>assets\icon.ico</ApplicationIcon><ApplicationManifest>app.manifest</ApplicationManifest>
-  <OutputPath>dist\</OutputPath><Optimize>true</Optimize><Deterministic>true</Deterministic><DebugType>none</DebugType>
+  <OutputPath>..\dist\</OutputPath><Optimize>true</Optimize><Deterministic>true</Deterministic><DebugType>none</DebugType>
 </PropertyGroup>
 <ItemGroup>
   <Reference Include="System;System.Security;System.Core;System.Drawing;System.Windows.Forms;System.Xaml;System.Xml;System.Web.Extensions;WindowsBase;PresentationCore;PresentationFramework;UIAutomationClient;UIAutomationTypes"/>
-  <Compile Include="*.cs;core\*.cs"/>
+  <Compile Include="app\*.cs;core\*.cs"/>
   <EmbeddedResource Include="assets\icon.ico"><LogicalName>icon.ico</LogicalName></EmbeddedResource>
   <EmbeddedResource Include="readers\read-page.js;readers\grant-page.js">
     <LogicalName>readers.%(Filename)%(Extension)</LogicalName>
   </EmbeddedResource>
-  <None Include="tests\*.cjs;app.manifest;assets\PackIcon.ps1;assets\star.png;tests\*.cs;README.md;package.json;build.cjs;tools\*;PRIVACY.md;先读我.txt"/>
+  <None Include="app.manifest;assets\star.png"/>
 </ItemGroup>
 <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>
 </Project>

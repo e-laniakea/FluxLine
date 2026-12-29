@@ -1,11 +1,11 @@
 'use strict';
 
-// Run with node tests/grant-page.test.cjs. All values and pages are synthetic.
+// Run with node tests/readers/grant-page.test.cjs. All values and pages are synthetic.
 const assert = require('node:assert/strict');
 const {readFileSync} = require('node:fs');
 const {join} = require('node:path');
 const {Script} = require('node:vm');
-const script = new Script(readFileSync(join(__dirname,'../readers/grant-page.js'),'utf8'));
+const script = new Script(readFileSync(join(__dirname,'../../src/readers/grant-page.js'),'utf8'));
 const url = 'https://platform.openai.com/settings/organization/billing/credit-grants';
 const headers = ['Received', 'State', 'Balance', 'Expires'];
 const active = ['Feb 29, 2024', 'Available', '$6.35 / $10.00', 'Dec 25, 2098'];

@@ -3,11 +3,12 @@
   "private": true,
   "version": "3.6.15",
   "scripts": {
-    "test": "node build.cjs --test",
-    "pack:exe": "node build.cjs",
-    "test:window": "node build.cjs --test --window",
-    "test:setup": "node build.cjs --test --onboarding",
-    "pack:release": "node build.cjs --standalone",
-    "test:release": "node build.cjs --verify-standalone"
+    "test": "node scripts/build.cjs --test",
+    "pack:exe": "node scripts/build.cjs",
+    "pack:icon": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Pack-Icon.ps1",
+    "test:window": "node scripts/build.cjs --test --window",
+    "test:setup": "node scripts/build.cjs --test --onboarding",
+    "pack:release": "node scripts/build.cjs --standalone",
+    "test:release": "node scripts/build.cjs --verify-standalone"
   }
 }
