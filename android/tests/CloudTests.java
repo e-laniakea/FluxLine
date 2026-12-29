@@ -5,151 +5,142 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.security.MessageDigest;
 import java.util.*;
-import javax.crypto.*;
-import javax.crypto.spec.*;
 
 public final class CloudTests {
-    private static final String SEED="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
-    private static final String ROOT="https://quota-test.mock.workers.dev";
-    private static final String SAMPLE=ROOT+"/#"+SEED;
-    private static final long TS=1711111111000L;
+    private static final String TOKEN = "gho_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    private static final String GIST_ID = "0123456789abcdef0123456789abcdef";
+    private static final String USER = "e-laniakea";
+    private static final String LINK = "https://e-laniakea.github.io/Laniakea/#gh=" + GIST_ID + "." + TOKEN;
 
-    private static void check(boolean valid,String reason){
-        if(!valid)throw new AssertionError(reason);
+    private static void check(boolean valid, String reason) {
+        if (!valid) throw new AssertionError(reason);
     }
-    interface Try {void run() throws Exception;}
-    static void reject(Try action,String reason) throws Exception{
-        try {action.run();throw new AssertionError("Accepted "+reason);}
-        catch(IOException expected){}
+    interface Try { void run() throws Exception; }
+    static void reject(Try action, String reason) throws Exception {
+        try { action.run(); throw new AssertionError("Accepted " + reason); }
+        catch (IOException expected) {}
     }
-    private static byte[] key(String part) throws Exception{
-        return MessageDigest.getInstance("SHA-256").digest(
-                ("laniakea-v1:"+part+":"+SEED).getBytes(StandardCharsets.UTF_8));
-    }
-    private static String encode(byte[] data){
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(data);
-    }
-    private static String fixture(String page) throws Exception{
-        byte[] iv=new byte[16];
-        for(int i=0;i<iv.length;i++)iv[i]=(byte)(18+i);
-        ByteArrayOutputStream bytes=new ByteArrayOutputStream();
-        bytes.write(1);
-        bytes.write(iv);
-        Cipher c=Cipher.getInstance("AES/CBC/PKCS5Padding");
-        c.init(Cipher.ENCRYPT_MODE,new SecretKeySpec(key("enc"),"AES"),new IvParameterSpec(iv));
-        bytes.write(c.doFinal(page.getBytes(StandardCharsets.UTF_8)));
-        Mac sign=Mac.getInstance("HmacSHA256");
-        sign.init(new SecretKeySpec(key("mac"),"HmacSHA256"));
-        bytes.write(sign.doFinal(bytes.toByteArray()));
-        return encode(bytes.toByteArray());
-    }
-    static String json(boolean online,boolean busy,int request,int done,String status,String blob){
-        return "{\"online\":"+online+",\"busy\":"+busy+",\"updatedAt\":"+
-            ("".equals(blob)?0:TS)+",\"heartbeatAt\":"+TS+",\"requested\":"+request+
-            ",\"done\":"+done+",\"result\":\""+status+"\""+(blob==null?"":",\"blob\":\""+blob+"\"")+"}";
-    }
-    static final class Mock extends HttpURLConnection {
-        int status=200;
-        long bytes=-1;
-        boolean closed,consumed;
-        String contentType="application/json; charset=utf-8", response;
-        final ByteArrayOutputStream payload=new ByteArrayOutputStream();
-        Mock(String data)throws Exception {super(new URL(ROOT));response=data;}
-        HttpURLConnection start(URL endpoint){this.url=endpoint;return this;}
-        @Override public int getResponseCode(){return status;}
-        @Override public void disconnect(){closed=true;}
-        @Override public boolean usingProxy(){return false;}
-        @Override public void connect(){}
-        @Override public long getContentLengthLong(){return bytes;}
-        @Override public String getContentType(){return contentType;}
-        @Override public OutputStream getOutputStream(){return payload;}
-        @Override public InputStream getInputStream(){
-            consumed=true;
+
+    static class Mock extends HttpURLConnection {
+        int status = 200;
+        String method = "GET", response = "{}", etag = "\"v1\"";
+        boolean closed;
+        final ByteArrayOutputStream payload = new ByteArrayOutputStream();
+        Mock(URL url, int status, String response, String etag) {
+            super(url); this.status = status; this.response = response; this.etag = etag;
+        }
+        @Override public void setRequestMethod(String m) { this.method = m; }
+        @Override public String getRequestMethod() { return method; }
+        @Override public int getResponseCode() { return status; }
+        @Override public String getHeaderField(String name) { return "ETag".equalsIgnoreCase(name) ? etag : null; }
+        @Override public void disconnect() { closed = true; }
+        @Override public boolean usingProxy() { return false; }
+        @Override public void connect() {}
+        @Override public OutputStream getOutputStream() { return payload; }
+        @Override public InputStream getInputStream() {
             return new ByteArrayInputStream(response.getBytes(StandardCharsets.UTF_8));
         }
-        void policy(boolean post)throws Exception {
-            check(getURL().toExternalForm().equals(ROOT+(post?"/v1/refresh":"/v1/state")),"URL leak");
-            check(getRequestMethod().equals(post?"POST":"GET"),"method");
-            check(("Bearer "+encode(key("read"))).equals(getRequestProperty("Authorization")),"access key");
-            check((post?"{}":"").equals(payload.toString("UTF-8")),"unexpected body");
-            check(!getRequestProperties().toString().contains(SEED),"pairing seed in header");
-            check(!getInstanceFollowRedirects()&&!getUseCaches()&&closed,"cache/redirect/close");
-            check(getConnectTimeout()>0&&getReadTimeout()>0,"deadlines");
+        @Override public InputStream getErrorStream() {
+            return new ByteArrayInputStream(response.getBytes(StandardCharsets.UTF_8));
         }
     }
-    public static void main(String[] args)throws Exception{
-        check(Cloud.valid(SAMPLE),"cloud URL");
-        for(String bad:new String[]{null,"",SAMPLE+"x",SAMPLE.substring(0,SAMPLE.length()-1),
-            SAMPLE+"\n",SAMPLE+"=",SAMPLE.replace("#","?seed="),SAMPLE.replace("/#","/other/#"),
-            SAMPLE.replace("https:","http:"),SAMPLE.replace("https://","https://user@"),
-            SAMPLE.replace("dev/","dev:443/"),SAMPLE.replace("dev/","dev.example/"),
-            SAMPLE.replace("dev/","dev.evil.invalid/"),SAMPLE.replace("quota-test.",""),
-            SAMPLE.replace("quota-test","-dash"),SAMPLE.replace("quota-test","host%2f"),
-            SAMPLE.replace("quota-test","127.0.0.1"),SAMPLE.replace("dev/","dev/?foo=x")}){
-            check(!Cloud.valid(bad),"foreign or malformed pairing URL");
-            reject(()->new Cloud(bad),"malformed URL");
-        }
-        Cloud cloud=new Cloud(SAMPLE);
-        String page=DashboardTests.doc("剩余 43%");
-        String blob=fixture(page);
-        check(cloud.page(blob).contains("剩余 43%"),"UTF-8 round trip");
-        for(int index:new int[]{0,1,16,17,33,-1}){
-            byte[] broken=Base64.getUrlDecoder().decode(blob);
-            broken[index<0?broken.length-1:index]^=1;
-            reject(()->cloud.page(encode(broken)),"modified version/IV/data/HMAC");
-        }
-        reject(()->new Cloud(SAMPLE.substring(0,SAMPLE.length()-1)+"Q").page(blob),"wrong pairing");
-        reject(()->cloud.page(blob+"="),"padded data");
-        reject(()->cloud.page(fixture(DashboardTests.doc("<script>alert(1)</script>"))),"active content");
-        reject(()->cloud.page(fixture("not a Laniakea page")),"foreign documents");
 
-        String valid=json(false,false,4,4,"ok",blob);
-        for(String bad:new String[]{valid+"0","{}",valid.replace("\"done\":4","\"done\":\"4\""),
-            valid.replace("\"done\":4","\"done\":4,\"done\":3"),valid.replace("\"done\":4","\"done\":-4"),
-            valid.replace("false","0"),valid.replace("\"result\":\"ok\"","\"result\":\"bad\""),
-            valid.replace(blob,""),valid.replace(String.valueOf(TS),"0"),valid.substring(0,valid.length()-1)}){
-            reject(()->new Cloud.State(bad,true),"invalid state");
-        }
+    static String gistEnvelope(boolean online, boolean busy, long updatedAt, long heartbeatAt,
+                               long requested, long done, String result, String html) {
+        String inner = "{"
+            + "\"v\":2,\"online\":" + online + ",\"busy\":" + busy
+            + ",\"updatedAt\":" + updatedAt + ",\"heartbeatAt\":" + heartbeatAt
+            + ",\"requested\":" + requested + ",\"done\":" + done
+            + ",\"result\":" + Cloud.Json.quote(result)
+            + ",\"html\":" + Cloud.Json.quote(html) + "}";
+        return "{\"id\":" + Cloud.Json.quote(GIST_ID)
+            + ",\"files\":{\"laniakea-sync.json\":{\"content\":" + Cloud.Json.quote(inner) + "}}}";
+    }
 
-        Mock stale=new Mock(valid);
-        Cloud.State old=cloud.fetch(stale::start);
-        stale.policy(false);
-        check(!old.online&&!old.working()&&old.updatedAt==TS&&old.blob.equals(blob)&&old.summary().contains("离线"),
-            "offline machine must retain last timestamp and quota");
-        Mock offline=new Mock("");
-        offline.status=409;
-        check(cloud.refresh(offline::start)==null&&!offline.consumed,"offline refresh");
-        offline.policy(true);
-        Mock action=new Mock(json(true,false,5,4,"",null));
-        action.status=202;
-        Cloud.State pending=cloud.refresh(action::start);
-        action.policy(true);
-        check(pending.working()&&pending.intervalMs()<old.intervalMs(),"pending request");
-        check(new Cloud.State(json(true,true,0,0,"",""),true).working(),"automatic collection");
-        Cloud.State fresh=new Cloud.State(json(true,false,5,5,"partial",blob),true);
-        check(!fresh.working()&&fresh.summary().contains("部分"),"completed with partial results");
-        check(!new Cloud.State(json(false,true,9,8,"expired",blob),true).working(),"stale busy flag while offline");
-        for(int code:new int[]{201,301,302,307,308,401,403,404,409,410,429,500,503}){
-            Mock error=new Mock(valid);
-            error.status=code;
-            reject(()->cloud.fetch(error::start),"HTTP "+code);
-            check(error.closed&&!error.consumed,"error response read");
+    public static void main(String[] args) throws Exception {
+        check(Cloud.validToken(TOKEN), "valid token");
+        check(Cloud.validGistId(GIST_ID), "valid gist id");
+        check(Cloud.validQuickLink(LINK), "valid quick link");
+        check(Cloud.validQuickLink("laniakea-gh://" + GIST_ID + "." + TOKEN), "valid custom scheme");
+        for (String bad : new String[]{null, "", "short", "http://example.com/#gh=" + GIST_ID + "." + TOKEN, "has space"}) {
+            check(!Cloud.validQuickLink(bad), "rejected bad link: " + bad);
         }
-        Mock wrong=new Mock(valid);wrong.contentType="text/html";
-        reject(()->cloud.fetch(wrong::start),"unexpected MIME");
-        Mock huge=new Mock(valid);huge.bytes=1500000;
-        reject(()->cloud.fetch(huge::start),"overlong response");
-        System.out.println("OK  cloud pairing, request policy, offline cache, refresh lifecycle, strict JSON and tamper rejection");
-        if(args.length>0){
-            String seed=new String(Files.readAllBytes(Paths.get(args[0],"sample.seed")),StandardCharsets.UTF_8).trim();
-            String data=new String(Files.readAllBytes(Paths.get(args[0],"sample.blob")),StandardCharsets.UTF_8).trim();
-            byte[] html=Files.readAllBytes(Paths.get(args[0],"sample.html"));
-            Cloud win=new Cloud(ROOT+"/#"+seed);
-            check(Arrays.equals(win.open(data),html),"Windows payload byte mismatch");
-            check(win.page(data).contains(Dashboard.MARK),"Windows HTML not supported");
-            System.out.println("OK  Windows encrypt -> Android verify/decrypt -> HTML accepted, "+html.length+" bytes");
+        Cloud.ParsedInput parsed = Cloud.parseInput(LINK);
+        check(parsed.token.equals(TOKEN) && parsed.gistId.equals(GIST_ID), "parsed quick link");
+        Cloud.ParsedInput rawTok = Cloud.parseInput(TOKEN);
+        check(rawTok.token.equals(TOKEN) && rawTok.gistId.isEmpty(), "parsed raw token");
+
+        Cloud c = new Cloud(TOKEN, GIST_ID, USER);
+        Cloud roundtrip = Cloud.deserialize(c.serialize());
+        check(roundtrip.token.equals(TOKEN) && roundtrip.gistId.equals(GIST_ID) && roundtrip.user.equals(USER), "serialize roundtrip");
+
+        // Test connect (user + auto-discover gist)
+        List<Mock> seen = new ArrayList<>();
+        Dashboard.Open connectOpen = url -> {
+            String path = url.getPath();
+            Mock m;
+            if ("/user".equals(path)) m = new Mock(url, 200, "{\"login\":\"e-laniakea\"}", "");
+            else if ("/gists".equals(path))
+                m = new Mock(url, 200, "[{\"id\":\"" + GIST_ID + "\",\"files\":{\"laniakea-sync.json\":{}}}]", "");
+            else m = new Mock(url, 404, "{}", "");
+            seen.add(m);
+            return m;
+        };
+        Cloud auto = Cloud.connect(connectOpen, TOKEN, "");
+        check(auto.user.equals(USER) && auto.gistId.equals(GIST_ID), "auto-discovered gist");
+        check(seen.size() == 2 && seen.get(0).closed && seen.get(1).closed, "connections closed");
+
+        // Test fetch + ETag 304 + remote refresh PATCH + XSS rejection
+        long now = System.currentTimeMillis();
+        String page = DashboardTests.doc("剩余 36%");
+        String env = gistEnvelope(true, false, now - 5000, now - 1000, 0, 0, "ok", page);
+        Cloud.State st = auto.fetch(url -> new Mock(url, 200, env, "\"e1\""), null);
+        check(!st.notModified && st.online && !st.working() && st.etag.equals("\"e1\""), "online state");
+        check(auto.page(st.html).contains("剩余 36%"), "sanitized html render");
+
+        Cloud.State cached = auto.fetch(url -> new Mock(url, 304, "", "\"e1\""), "\"e1\"");
+        check(cached.notModified && cached.etag.equals("\"e1\""), "ETag 304 notModified");
+
+        // Stale heartbeat marks PC offline
+        String staleEnv = gistEnvelope(true, true, now - 900000, now - 900000, 0, 0, "ok", page);
+        Cloud.State offline = auto.fetch(url -> new Mock(url, 200, staleEnv, "\"e2\""), null);
+        check(!offline.online && !offline.working() && offline.summary().contains("离线"), "heartbeat expiry");
+
+        // Remote refresh triggers PATCH with requested > 0
+        final Mock[] patchMock = new Mock[1];
+        Cloud.State afterRefresh = auto.refresh(url -> {
+            Mock m = new Mock(url, 200, env, "\"e3\"") {
+                @Override public void setRequestMethod(String meth) {
+                    super.setRequestMethod(meth);
+                    if ("PATCH".equals(meth)) {
+                        patchMock[0] = this;
+                        this.response = gistEnvelope(true, false, now - 5000, now - 1000, now + 1000, 0, "ok", page);
+                    }
+                }
+            };
+            return m;
+        });
+        check(patchMock[0] != null && "PATCH".equals(patchMock[0].method), "PATCH issued on refresh");
+        check(patchMock[0].payload.toString("UTF-8").contains("requested"), "PATCH carries requested timestamp");
+        check(afterRefresh.working() && afterRefresh.intervalMs() < 30000, "working after refresh request");
+
+        // Auth failure raises InvalidPairing
+        reject(() -> auto.fetch(url -> new Mock(url, 401, "{}", ""), null), "401 unauthorized");
+        reject(() -> auto.page(DashboardTests.doc("<script>alert(1)</script>")), "active XSS script");
+
+        // Device Flow request test
+        Cloud.DeviceCode dc = Cloud.requestDeviceCode(
+            url -> new Mock(url, 200, "{\"device_code\":\"d1\",\"user_code\":\"WXYZ-1234\",\"verification_uri\":\"https://github.com/login/device\",\"interval\":5,\"expires_in\":900}", ""),
+            "Ov23Test");
+        check("WXYZ-1234".equals(dc.userCode), "device flow user code");
+
+        System.out.println("OK  GitHub Gist connect, ETag 304, PATCH refresh, Device Flow, offline expiry and XSS guard");
+        if (args.length > 0) {
+            byte[] winHtml = Files.readAllBytes(Paths.get(args[0], "sample.html"));
+            String rendered = auto.page(new String(winHtml, StandardCharsets.UTF_8));
+            check(rendered.contains(Dashboard.MARK), "Windows SharePage HTML compatible");
+            System.out.println("OK  Windows SharePage HTML -> Android WebView sanitizer, " + winHtml.length + " bytes");
         }
     }
 }

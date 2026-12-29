@@ -120,22 +120,23 @@ namespace Laniakea {
                         Assert(Has("数据来源")&&Has("自动刷新")&&Has("账号与常规")&&!Has("高级设置")&&!Has("局域网共享"),
                             "Settings should be single-layer and lean");
                         int beforeSharing=fake.Requests.Count;
-                        Click("手机配对");
-                        Assert(Has("首次使用需部署")&&Has("返回看板")&&!Has("复制配对链接"),"Do not share before setup");
-                        var ready=panel.CloudReady;var running=panel.CloudEnabled;var link=panel.CloudLink;
+                        Click("手机同步");
+                        Assert(Has("使用 GitHub 账号同步手机")&&Has("登录并开启同步")&&!Has("复制快捷链接"),"Do not share before GitHub login");
+                        var ready=panel.CloudReady;var running=panel.CloudEnabled;var link=panel.CloudLink;var user=panel.CloudUser;
                         panel.CloudReady=panel.CloudEnabled=()=>true;
-                        panel.CloudLink=()=>"https://laniakea-0123456789ab.example.workers.dev/#"+new string('a',43);
+                        panel.CloudUser=()=>"e-laniakea";
+                        panel.CloudLink=()=>"https://e-laniakea.github.io/Laniakea/#gh=0123456789abcdef0123456789abcdef.gho_"+new string('a',36);
                         tray.OpenPairing();
-                        Assert(Has("扫码配对")&&Has("复制配对链接")&&Has("完成")&&Has("停止同步并清空云端快照")&&
-                            !Has(".workers.dev")&&!Has("局域网共享"),"Cloud pairing view mismatch");
+                        Assert(Has("Android")&&Has("iPhone")&&Has("复制快捷链接")&&Has("完成")&&Has("暂停并清空快照")&&
+                            !Has(".workers.dev")&&!Has("局域网共享"),"GitHub sync pairing view mismatch");
                         panel.Hide();show.Set();tray.Tick();
-                        Assert(!panel.Configuring&&!Has("扫码配对"),"Tray activation must not reopen secrets");
+                        Assert(!panel.Configuring&&!Has("复制快捷链接"),"Tray activation must not reopen secrets");
                         tray.OpenPairing();Click("停止同步并清空云端快照");
                         Assert(Has("确认停止并清空"),"Cloud cleanup needs confirmation");
                         Click("取消");Assert(Has("数据来源"),"Cancel from StopSync should return to Settings home");
-                        Click("手机配对");Click("完成");
+                        Click("手机同步");Click("完成");
                         Assert(!panel.Configuring&&fake.Requests.Count==beforeSharing,"Done should return to dashboard without extra queries");
-                        panel.CloudReady=ready;panel.CloudEnabled=running;panel.CloudLink=link;
+                        panel.CloudReady=ready;panel.CloudEnabled=running;panel.CloudLink=link;panel.CloudUser=user;
 
                         await tray.SaveSources(Sources.Google|Sources.Grants|Sources.Codex,false,360);
                         tray.Tick();

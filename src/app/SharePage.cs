@@ -19,64 +19,64 @@ namespace Laniakea {
 <meta http-equiv=""Content-Security-Policy"" content=""default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"">
 <title>额度看板 · Laniakea</title>";
         const string Style=@"<style>
-:root{color-scheme:light dark;--bg:#F5F5F7;--card:#FFFFFF;--tile:#F2F2F5;--rail:#E4E4E7;--line:#E5E5EA;--ink:#18181B;--sub:#52525B;--sky:#0284C7;--mint:#059669;--amber:#D97706;--face:#18181B;--fold:#38BDF8;--fold-a:.68}
+:root{color-scheme:light dark;--bg:#F5F6F8;--card:#FFFFFF;--tile:#F1F3F7;--rail:#E4E7EE;--line:#E5E7EB;--ink:#111318;--sub:#525866;--calm:#181B22;--warn:#D97706;--danger:#DC2626;--accent:#181B22;--face:#111318;--fold:#0284C7;--fold-a:.52}
 @media(prefers-color-scheme:dark){
-:root{--bg:#121215;--card:#1C1C20;--tile:#242429;--rail:#2E2E36;--line:#2C2C33;--ink:#F4F4F5;--sub:#A1A1AA;--sky:#38BDF8;--mint:#34D399;--amber:#FBBF24;--face:#F8FAFC;--fold:#38BDF8;--fold-a:.56}}
+:root{--bg:#12141A;--card:#1A1D25;--tile:#212530;--rail:#2B303D;--line:#282D3A;--ink:#F4F5F8;--sub:#9AA2B2;--calm:#E5E7EB;--warn:#F59E0B;--danger:#EF4444;--accent:#E5E7EB;--face:#F8FAFC;--fold:#38BDF8;--fold-a:.58}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,'Segoe UI','PingFang SC','Microsoft YaHei UI',sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;overflow-wrap:anywhere}
-.wrap{max-width:1016px;margin:auto;padding:24px 22px 42px}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,'SF Pro Text','Segoe UI Variable','Segoe UI','PingFang SC','Microsoft YaHei UI',sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;overflow-wrap:anywhere}
+.wrap{max-width:960px;margin:auto;padding:18px 16px 36px}
 header,.line,summary,h1,h2,.mode{display:flex;align-items:center;justify-content:space-between;gap:10px}
 h1,h2{margin:0;justify-content:flex-start;line-height:1.3}
-h1{font-size:23px;letter-spacing:-.7px}h1 svg{width:34px;height:34px}
-h2{font-size:17px}h2:before{content:'';height:16px;width:4px;background:var(--accent);border-radius:3px}
-h3{font-size:13px;color:var(--sub);font-weight:600;margin:16px 0 9px}
-.mode{font-size:12px;gap:6px;color:var(--sub);border:1px solid var(--line);background:var(--card);padding:5px 11px;border-radius:20px;white-space:nowrap}
-.mode:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--sub)}.live:before{background:var(--mint)}
+h1{font-size:21px;letter-spacing:-.5px}h1 svg{width:30px;height:30px}
+h2{font-size:16px;font-weight:650}h2:before{content:'';height:14px;width:3px;background:var(--accent);border-radius:3px}
+h3{font-size:12px;color:var(--sub);font-weight:600;margin:14px 0 8px;letter-spacing:.2px}
+.mode{font-size:11.5px;gap:6px;color:var(--sub);border:1px solid var(--line);background:var(--card);padding:4px 10px;border-radius:20px;white-space:nowrap}
+.mode:before{content:'';width:6px;height:6px;border-radius:50%;background:var(--sub)}.live:before{background:#10B981}
 small,footer,.note,.head,.meta{font-size:12px;color:var(--sub);font-weight:400}
-.meta{margin:12px 0 18px}
-main{display:grid;align-items:start;gap:16px;grid-template-columns:minmax(0,1fr)}
+.meta{margin:10px 2px 14px}
+main{display:grid;align-items:start;gap:12px;grid-template-columns:minmax(0,1fr)}
 main.single{max-width:560px;margin:auto}
-section{display:grid;gap:16px;min-width:0}
-article{--accent:var(--sky);min-width:0;padding:19px 20px;border:1px solid var(--line);border-radius:17px;background:var(--card)}
-article.green{--accent:var(--mint)}
-article.claude{--accent:#D97757}
-@media(prefers-color-scheme:dark){article.claude{--accent:#F08A68}}
+section{display:grid;gap:12px;min-width:0}
+article{--accent:var(--calm);min-width:0;padding:16px 17px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+article.green{--accent:var(--calm)}
+article.claude{--accent:var(--calm)}
 .line>small{text-align:right}.line>b{font-weight:600}
-.major{margin-bottom:15px}
-.matrix{display:grid;align-items:center;grid-template-columns:1.15fr 1fr 1fr;gap:14px 12px;font-size:14px;font-weight:600}
-.matrix>div{min-width:0}.matrix>div:nth-child(3n+2){--accent:var(--sky)}
-.matrix>div:nth-child(3n){--accent:var(--mint)}.matrix>div:not(:nth-child(3n+1)){text-align:right}
+.major{margin-bottom:13px}
+.matrix{display:grid;align-items:center;grid-template-columns:1.15fr 1fr 1fr;gap:12px 10px;font-size:13.5px;font-weight:600}
+.matrix>div{min-width:0}.matrix>div:not(:nth-child(3n+1)){text-align:right}
 .matrix small,.box small{display:block;font-size:11px;margin-top:3px}
 strong{font-weight:650;color:var(--accent)}
-.rail{height:5px;border-radius:6px;overflow:hidden;background:var(--rail);margin-top:6px}
+.rail{position:relative;height:5px;border-radius:6px;overflow:visible;background:var(--rail);margin-top:6px}
 .rail i{background:var(--accent);display:block;border-radius:6px;height:100%}
-.old,.old strong,.old small{color:var(--amber);--accent:var(--amber)}
+.rail em{position:absolute;top:-2px;width:2px;height:9px;margin-left:-1px;border-radius:1px;background:var(--ink);opacity:.82}
+.old,.old strong,.old small{color:var(--warn);--accent:var(--warn)}
+.crit,.crit strong,.crit small{color:var(--danger);--accent:var(--danger)}
 .missing{font-size:13px;font-weight:400;color:var(--sub)}
-.rule{border-top:1px solid var(--line);margin:17px 0 12px}
+.rule{border-top:1px solid var(--line);margin:14px 0 10px}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.box{padding:10px 13px;border-radius:10px;background:var(--tile);font-size:13px;min-width:0}
-.box>span{display:block;color:var(--sub)}.box b{display:block;font-size:18px;font-weight:600;line-height:1.4;margin-top:4px}
-.box .missing{display:block;margin-top:5px;font-size:14px;color:var(--sub)}
-.row{font-size:14px;padding:7px 0}.row>span:last-child{text-align:right}
-.hero{font-size:26px;line-height:1.3;letter-spacing:-.4px}
-.meter{margin:14px 0 17px}.meter .line{align-items:baseline}.meter small{display:block;margin-top:5px}
-.meter .rail{height:7px}.meter .line small{margin-top:0}
-details{border-top:1px solid var(--line);margin-top:11px;padding-top:5px}
-summary{list-style:none;cursor:pointer;min-height:44px;font-size:14px;font-weight:600}
+.box{padding:10px 12px;border-radius:11px;background:var(--tile);font-size:12.5px;min-width:0}
+.box>span{display:block;color:var(--sub)}.box b{display:block;font-size:17px;font-weight:650;line-height:1.35;margin-top:3px}
+.box .missing{display:block;margin-top:4px;font-size:13px;color:var(--sub)}
+.row{font-size:13.5px;padding:6px 0}.row>span:last-child{text-align:right}
+.hero{font-size:24px;line-height:1.25;letter-spacing:-.5px}
+.meter{margin:12px 0 14px}.meter .line{align-items:baseline}.meter small{display:block;margin-top:5px}
+.meter .rail{height:6px}.meter .line small{margin-top:0}
+details{border-top:1px solid var(--line);margin-top:10px;padding-top:4px}
+summary{list-style:none;cursor:pointer;min-height:40px;font-size:13.5px;font-weight:600}
 summary::-webkit-details-marker{display:none}
 summary small{margin-left:auto;text-align:right}
 summary:after{content:'';width:6px;height:6px;border-right:1.6px solid var(--sub);border-bottom:1.6px solid var(--sub);transform:rotate(45deg);margin:0 3px 3px 0;flex-shrink:0}
 details[open]>summary:after{transform:rotate(225deg);margin-top:5px}
-details:last-child:not([open]){margin-bottom:-10px}
+details:last-child:not([open]){margin-bottom:-8px}
 .models{max-height:55vh;overflow:auto;padding:0 3px 0 0}
-.model{border-top:1px solid var(--line);padding:9px 0;font-size:13px;font-weight:600}
+.model{border-top:1px solid var(--line);padding:8px 0;font-size:13px;font-weight:600}
 .limit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:5px;font-size:12px;font-weight:500}
 .limit small{display:block;font-size:11px}
-.note{margin:7px 0 0}.empty{padding:16px 0;color:var(--sub)}
-footer{text-align:center;margin-top:22px}
-@media(min-width:830px){main.dual{grid-template-columns:repeat(2,minmax(0,1fr))}.wrap{padding-top:35px}}
-@media(max-width:829px){.wrap{max-width:568px;padding:17px 12px 32px}.meta{margin:10px 4px 15px}header{margin:0 4px}main,section{gap:12px}article{padding:17px 16px}}
-@media(max-width:369px){.matrix{gap:10px 7px;font-size:13px}.box{padding:9px}.box b{font-size:16px}.line{gap:6px}article{padding:16px 12px}.matrix small{font-size:10px}}
+.note{margin:7px 0 0}.empty{padding:14px 0;color:var(--sub)}
+footer{text-align:center;margin-top:18px;font-size:11.5px}
+@media(min-width:830px){main.dual{grid-template-columns:repeat(2,minmax(0,1fr))}.wrap{padding-top:28px}}
+@media(max-width:829px){.wrap{max-width:568px;padding:12px 12px 28px}.meta{margin:8px 2px 12px}header{margin:0 2px}main,section{gap:10px}article{padding:15px 14px}}
+@media(max-width:369px){.matrix{gap:10px 7px;font-size:13px}.box{padding:9px}.box b{font-size:16px}.line{gap:6px}article{padding:14px 12px}.matrix small{font-size:10px}}
 @media(print){:root{--bg:white;--card:white;--ink:black;--sub:#444}article{break-inside:avoid}.models{overflow:visible;max-height:none}}
 </style></head><body><div class='wrap'><header><h1>";
         static string Star(){
@@ -139,16 +139,20 @@ footer{text-align:center;margin-top:22px}
         static void Expand(StringBuilder b,string title,string right=""){
             b.Append("<details><summary>").Append(E(title)).Append("<small>").Append(E(right)).Append("</small></summary>");
         }
-        static void Bar(StringBuilder b,double percent){
+        static void Bar(StringBuilder b,double percent,double pace=-1){
             if(percent<0||double.IsNaN(percent)||double.IsInfinity(percent))return;
             b.Append("<div class='rail' aria-hidden='true'><i style='width:")
-             .Append(Math.Min(100,percent).ToString("0.##",CultureInfo.InvariantCulture)).Append("%'></i></div>");
+             .Append(Math.Min(100,percent).ToString("0.##",CultureInfo.InvariantCulture)).Append("%'></i>");
+            if(pace>=0&&pace<=100)
+                b.Append("<em style='left:").Append(pace.ToString("0.##",CultureInfo.InvariantCulture)).Append("%'></em>");
+            b.Append("</div>");
         }
-        static void Meter(StringBuilder b,string title,string value,double percent,string hint,bool stale=false){
-            b.Append(stale?"<div class='meter old'>":"<div class='meter'>")
+        static void Meter(StringBuilder b,string title,string value,double percent,string hint,bool stale=false,double pace=-1,bool fast=false){
+            string cls=percent<=10?"meter crit":(stale||fast||percent<=25)?"meter old":"meter";
+            b.Append("<div class='").Append(cls).Append("'>")
              .Append("<div class='line'><b>").Append(E(title)).Append("</b><strong class='hero'>")
              .Append(E(value)).Append("</strong></div>");
-            Bar(b,percent);
+            Bar(b,percent,pace);
             if(hint!="")b.Append("<small>").Append(E(hint)).Append("</small>");
             b.Append("</div>");
         }
@@ -306,8 +310,14 @@ footer{text-align:center;margin-top:22px}
                 string title=ClaudeClient.WindowTitle(id);
                 double used=J.Num(row,"used"),reset=J.Num(row,"resetAt");
                 if(ClaudeClient.Expired(row,s.Now))Row(b,title,"等待更新","已过重置时间",true);
-                else Meter(b,title,Num(100-used)+"%",100-used,"已用 "+Num(used)+"%"+
-                    (reset>0?" · "+Time(reset)+" 重置":""),old);
+                else{
+                    double leftPct=100-used;
+                    int mins=J.Int(row,"minutes",id=="five_hour"?300:10080);
+                    double pace=QuotaAlerts.PaceMark(reset,mins,s.Now);
+                    string pHint=QuotaAlerts.PaceHint(leftPct,reset,mins,s.Now);
+                    string hint=(pHint!=""?pHint:"已用 "+Num(used)+"%")+(reset>0?" · "+Time(reset)+" 重置":"");
+                    Meter(b,title,Num(leftPct)+"%",leftPct,hint,old,pace,pHint.StartsWith("偏快"));
+                }
             }
             if(windows.Length==0)Row(b,"Claude Code 额度","未返回");
             var extra=J.Obj(d,"extra");
@@ -347,8 +357,13 @@ footer{text-align:center;margin-top:22px}
                 string title=Resource(row)+" · "+ChatUsage.Period(minutes)+"剩余";
                 double used=J.Num(row,"used"),reset=J.Num(row,"resetAt");
                 if(ChatUsage.Expired(row,s.Now))Row(b,title,"等待更新","已过重置时间",true);
-                else Meter(b,title,Num(100-used)+"%",100-used,"已用 "+Num(used)+"%"+
-                    (reset>0?" · "+Time(reset)+" 重置":""),old);
+                else{
+                    double leftPct=100-used;
+                    double pace=QuotaAlerts.PaceMark(reset,minutes,s.Now);
+                    string pHint=QuotaAlerts.PaceHint(leftPct,reset,minutes,s.Now);
+                    string hint=(pHint!=""?pHint:"已用 "+Num(used)+"%")+(reset>0?" · "+Time(reset)+" 重置":"");
+                    Meter(b,title,Num(leftPct)+"%",leftPct,hint,old,pace,pHint.StartsWith("偏快"));
+                }
             }
             if(windows.Length==0)Row(b,"Codex 额度","未返回");
             b.Append("<div class='tiles'>");

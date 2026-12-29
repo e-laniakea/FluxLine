@@ -128,7 +128,7 @@ namespace Laniakea {
             var top=Put(header,Row(44,showBrand?26:34,-1,0));
             if(showBrand)Put(top,BrandMark(19));
             else Put(top,ActionIcon("back",main?"返回看板":"返回上一页",SetupBack));
-            string title=main?(welcome?"欢迎使用 Laniakea":"设置"):target==SetupPage.Cloud?"手机配对":
+            string title=main?(welcome?"欢迎使用 Laniakea":"设置"):target==SetupPage.Cloud?"手机同步":
                 target==SetupPage.StopSync?"停止手机同步":"清空本地数据";
             Put(top,Txt(title,14.5,Ink,true),1).Margin=M(2,0,0,0);
             Put(top,Txt("v"+LocalRelease.Current.ToString(3),11.5,Dim),2,true);
@@ -145,10 +145,10 @@ namespace Laniakea {
                 CloudView(out apply,out submit,out back,out secondary);
             }else if(target==SetupPage.StopSync){
                 body.Children.Add(CardGroup(new StackPanel{Margin=M(16,14,16,14),Children={
-                    Txt("停止同步并清空云端快照？",14,Ink,true),
-                    new TextBlock{Text="已配对的手机将无法查看新额度。电脑保留本地读数，恢复同步后原配对仍然有效。",
+                    Txt("暂停同步并清空云端快照？",14,Ink,true),
+                    new TextBlock{Text="手机端将无法查看新额度。电脑保留本地读数与 GitHub 登录状态，恢复后可继续同步。",
                         Foreground=B(Sub),FontSize=12,TextWrapping=TextWrapping.Wrap,Margin=M(0,8,0,0),LineHeight=19},
-                    new TextBlock{Text="云端清空需要联网，手机已下载的内容可能仍有保留。",
+                    new TextBlock{Text="清空 Gist 快照需要联网，手机本地缓存可能仍有保留。",
                         Foreground=B(Amber),FontSize=12,TextWrapping=TextWrapping.Wrap,Margin=M(0,6,0,0),LineHeight=19}
                 }}));
                 apply="确认停止并清空";back="取消";
@@ -283,9 +283,9 @@ namespace Laniakea {
                     SetupView(SetupPage.Home);
                     SetupMessage(on?"已开启额度提醒通知":"已关闭额度提醒通知");
                 }));
-                items.Add(SettingNavRow("cloud","手机配对",
-                    CloudEnabled?.Invoke()==true?"已开启":CloudReady?.Invoke()==true?"已暂停":"未部署",
-                    "手机配对",OpenCloud));
+                items.Add(SettingNavRow("cloud","手机同步",
+                    CloudEnabled?.Invoke()==true?"已开启":CloudReady?.Invoke()==true?"已暂停":"未登录",
+                    "手机同步",OpenCloud));
             }
             items.Add(StartupSettingRow());
             if(detected.Moved)

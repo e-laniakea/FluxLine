@@ -1,26 +1,27 @@
-# Laniakea Android 3.6.15
+# Laniakea Android 3.6.16
 
-[打开安装包](dist/Laniakea-Android.apk) · Android 8.0 及以上 · 应用标识 `com.laniakea.dashboard` · **纯云端模式（HTTPS）**
+Android 8.0 及以上（API 26–35） · 应用标识 `com.laniakea.dashboard` · 仅 ~111 KB · **GitHub 私有 Gist 零部署同步**
 
 ## 使用方式
 
-1. 电脑完成云端部署后，右键 Windows 托盘图标（或打开桌面看板「⚙ 设置」）进入「手机配对」。
-2. 打开 Android 3.6.15 应用点「扫码配对」，授予相机权限后扫描电脑屏幕上的二维码即可绑定并查看加密快照。也可展开「其他方式」粘贴完整配对链接（保留 `#` 后密钥）。**请勿公开分享链接或二维码。**
-3. 电脑在线时点右上角「刷新」可远程触发 Windows 重新采集已启用的额度（采集耗时约数十秒至一分钟，60 秒节流防重复请求）。电脑关机或休眠约 50 秒后云端自动标注离线，仍保留最近一次快照与更新时间。
-4. 前台每 30 秒自动拉取一次云端状态（电脑正在刷新时约每 9 秒跟进），切至后台立即暂停轮询。如需解除绑定，点「断开」并确认清除本机 Keystore 中的配对凭据与加密缓存。
+1. 先在 Windows 版 Laniakea「手机同步」中登录你的 GitHub 账号开启同步。
+2. 在手机上安装 `Laniakea-3.6.16-Android.apk`，选择任一方式连接：
+   - **账号同步**：粘贴同一 GitHub 同步口令（仅需 `gist` 权限；若已内置 OAuth Client ID 可一键授权），自动定位 `laniakea-sync.json`。
+   - **扫码秒连**：点击「扫电脑二维码快速连接」，扫描电脑端「手机同步」页面的二维码即可完成绑定。
+3. 电脑在线时点右上角「刷新」可向 GitHub Gist 写入刷新请求，电脑在 30 秒内自动执行采集并回传最新快照（60 秒节流）。电脑离线时保留最近一次快照与更新时间。
 
 ## 安全机制
 
-- 仅接受标准 `https://laniakea-<12位hex>.workers.dev/#<seed>` 配对地址（禁止重定向与明文 HTTP），桌面端加密写入令牌不分发给手机。
-- Android 原生层发送只读派生令牌获取密文后，先校验 HMAC-SHA-256，再使用链接 `#` 后的独立种子在本地解密 AES-256-CBC；链接通过 Android Keystore AES-GCM 加密存储，并已禁用系统云备份（`allowBackup=false`）。
-- 渲染层使用禁用了 JavaScript、外部网络访问及文件协议的隔离 WebView（静态 HTML 上限 1 MiB）。
+- 同步凭据通过 Android Keystore AES-256-GCM 硬件加密存储，并禁用系统云备份（`allowBackup=false`）与明文 HTTP（`usesCleartextTraffic=false`）。
+- 仅与 `https://api.github.com` 通信（`If-None-Match` ETag 条件轮询，`304` 不消耗配额）。
+- 看板渲染使用禁用了 JavaScript、文件协议与外部网络加载的隔离 WebView，并叠加严格 CSP 防注入。
 
 ## 构建与测试
 
-Windows 下准备好 JDK 11、Android SDK 34 与 Build Tools 34，在 `android` 目录执行：
+在 Windows 下准备好 JDK 11+ 与 Android SDK（API 34 或 35），在仓库根目录执行：
 
 ```powershell
-.\build.ps1 -RunTests
+.\android\build.ps1 -RunTests
 ```
 
-脚本会自动检索（首次构建需联网下载并 SHA-256 校验）ZXing Core 3.5.4，运行二维码解码、HTML 校验、云端协议与加密防篡改单元测试，并用本机签名证书构建与校验 `android/dist/Laniakea-Android.apk`（发布产物名 `Laniakea-3.6.15-Android.apk`）。
+脚本会自动校验 ZXing Core 3.5.4，运行 HTML 净化、GitHub Gist 协议与四向二维码解码单元测试，并输出已签名的 `android/dist/Laniakea-Android.apk`。

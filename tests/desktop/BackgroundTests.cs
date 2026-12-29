@@ -15,11 +15,11 @@ namespace Laniakea {
             new Preferences(dir).Save(Sources.Google|Sources.Agy,false);
             using(var signal=new EventWaitHandle(false,EventResetMode.AutoReset))
             using(var tray=new Tray(dir,signal,services)){
-                tray.cloud=new CloudKeys("https://laniakea-0123456789ab.example.workers.dev",new string('a',43),new string('b',43));
-                tray.SendCloud=(cfg,clear,msg,ct)=>{
+                tray.cloud=new GitHubSyncConfig("gho_"+new string('a',36),"e-laniakea","0123456789abcdef0123456789abcdef");
+                tray.SendCloud=(cfg,clear,msg,etag,ct)=>{
                     if(clear)clears++;
-                    if(msg.ContainsKey("blob"))uploads++;
-                    return Task.FromResult(new D());
+                    if(msg.ContainsKey("html"))uploads++;
+                    return Task.FromResult(new GitHubSyncReply{UpdatedAt=Snapshot.Clock,ETag="\"v1\""});
                 };
                 tray.Start(false);
                 tray.timer.Stop();
@@ -47,7 +47,7 @@ namespace Laniakea {
                 if(tray.window.IsVisible)throw new Exception("Unexpected visible window");
                 await tray.store.FlushAsync();
             }
-            Console.WriteLine("OK  hidden headless refresh, filtered refill, one upload and cloud pause");
+            Console.WriteLine("OK  hidden headless refresh, filtered refill, one upload and GitHub sync pause");
         }
     }
 }

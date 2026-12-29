@@ -1,9 +1,10 @@
 {
   "name": "laniakea-tray",
   "private": true,
-  "version": "3.6.15",
+  "version": "3.6.16",
   "scripts": {
     "test": "node scripts/build.cjs --test",
+    "test:mobile": "node tests/mobile/pwa-test.cjs",
     "pack:exe": "node scripts/build.cjs",
     "pack:icon": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Pack-Icon.ps1",
     "test:window": "node scripts/build.cjs --test --window",

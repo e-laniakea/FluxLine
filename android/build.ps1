@@ -28,20 +28,23 @@ function Invoke-LaniakeaTool([string]$Program, [string[]]$Arguments) {
     }
 }
 
-$sdkPaths = @($SdkDir, $env:ANDROID_SDK_ROOT, "$env:LOCALAPPDATA\Android\Sdk", "$env:TEMP\nj-trails-build\sdk")
-$jdkPaths = @($JdkDir, "$env:ProgramFiles\Android\Android Studio\jbr", 'C:\Xilinx\Vivado\2022.2\tps\win64\jre11.0.11_9')
+$sdkPaths = @($SdkDir, $env:ANDROID_SDK_ROOT, "$env:LOCALAPPDATA\Android\Sdk", 'F:\key_vps\harbor-fold\Toolchain\sdk', "$env:TEMP\nj-trails-build\sdk")
+$jdkPaths = @($JdkDir, 'F:\key_vps\harbor-fold\Toolchain\jdk', "$env:ProgramFiles\Android\Android Studio\jbr", 'C:\Xilinx\Vivado\2022.2\tps\win64\jre11.0.11_9')
 $javac = Get-Command javac.exe -ErrorAction SilentlyContinue
 if ($javac) { $jdkPaths += Split-Path -Parent (Split-Path -Parent $javac.Source) }
 $bin = Join-Path (Find-LaniakeaToolRoot $jdkPaths 'bin\javac.exe') 'bin'
 $platformPaths = @()
 foreach ($folder in $sdkPaths) {
     if ($folder) {
-        $platformPaths += Join-Path $folder 'platforms\android-34'
-        $platformPaths += Join-Path $folder 'android-34'
+        foreach ($api in @('35','34','36')) {
+            $platformPaths += Join-Path $folder "platforms\android-$api"
+            $platformPaths += Join-Path $folder "android-$api"
+        }
     }
 }
 $platform = Find-LaniakeaToolRoot $platformPaths 'android.jar'
 $androidJar = Join-Path $platform 'android.jar'
+$targetApi = if ($platform -match 'android-(\d+)$') { $Matches[1] } else { '34' }
 $toolPaths = @($BuildToolsDir)
 foreach ($folder in $sdkPaths) {
     if ($folder) {
@@ -93,20 +96,23 @@ if ($RunTests -or $TestOnly) {
     Invoke-LaniakeaTool $java @('-cp',$testClasses,'com.laniakea.dashboard.DashboardTests')
     $vectors = Join-Path (Split-Path $PSScriptRoot -Parent) 'dist\checks'
     $cloudArgs = @('-cp',$testClasses,'com.laniakea.dashboard.CloudTests')
-    if (Test-Path -LiteralPath "$vectors\sample.seed") { $cloudArgs += $vectors }
+    if (Test-Path -LiteralPath "$vectors\sample.html") { $cloudArgs += $vectors }
     Invoke-LaniakeaTool $java $cloudArgs
     Invoke-LaniakeaTool $java @('-cp',$testClasses,'com.laniakea.dashboard.ScanCodeTests',$vectors)
     if ($TestOnly) { return }
 }
 Invoke-LaniakeaTool $aapt @('compile','--dir',$res,'-o',"$work\resources.zip")
 $link = @('link','-I',$androidJar,'--manifest',$manifest,'--java',$generated,
-          '--min-sdk-version','26','--target-sdk-version','34','-o',"$work\unsigned.apk")
+          '--min-sdk-version','26','--target-sdk-version',$targetApi,'-o',"$work\unsigned.apk")
 if (Test-Path -LiteralPath $assets -PathType Container) { $link += @('-A',$assets) }
 Invoke-LaniakeaTool $aapt ($link + "$work\resources.zip")
 function Confirm-LaniakeaManifest([string]$Path) {
     $info = (Invoke-LaniakeaTool $aapt @('dump','badging',$Path)) -join [Environment]::NewLine
-    foreach ($required in "package: name='com.laniakea.dashboard'", "versionCode='30615'", "versionName='3.6.15'", "sdkVersion:'26'", "targetSdkVersion:'34'", "launchable-activity:") {
+    foreach ($required in "package: name='com.laniakea.dashboard'", "versionCode='30616'", "versionName='3.6.16'", "targetSdkVersion:'$targetApi'", "launchable-activity:") {
         if (!$info.Contains($required)) { throw "APK validation failed for $required." }
+    }
+    if (!$info.Contains("sdkVersion:'26'") -and !$info.Contains("minSdkVersion:'26'")) {
+        throw "APK validation failed for minSdkVersion:'26'."
     }
     $permissions = (Invoke-LaniakeaTool $aapt @('dump','permissions',$Path)) -join [Environment]::NewLine
     foreach ($expected in 'android.permission.INTERNET','android.permission.ACCESS_NETWORK_STATE','android.permission.CAMERA') {

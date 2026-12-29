@@ -1,0 +1,17 @@
+{
+  "name": "Laniakea 额度看板",
+  "short_name": "Laniakea",
+  "description": "多平台 AI 额度同步看板（Claude Code · ChatGPT · Google · Antigravity）",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#12141A",
+  "theme_color": "#12141A",
+  "icons": [
+    {
+      "src": "icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -45,7 +45,6 @@ namespace Laniakea {
             if(!string.Equals(root,Path.Combine(temp,folderName),StringComparison.OrdinalIgnoreCase)||Directory.Exists(root))return 1;
             Directory.CreateDirectory(root);
             try{
-                if(args.Contains("--cloud-smoke"))return CloudSmoke.Run(root);
                 TaskCountsTests.Run();CodexClientTests.Run();AccountLabelTests.Run();AgyTests.Run();WebReadingsTests.Run();TrayStoreTests.Run(root);ClaudeAndAlertTests.Run(root);
                 var mock=new D{["lastRun"]=Snapshot.Clock,["webState"]=new D{["gemini5"]="ok",["geminiWeek"]="ok"},["web"]=new D{
                     ["gemini5"]=new D{["used"]=18,["limit"]=100,["unit"]="%",["at"]=Snapshot.Clock},
@@ -55,7 +54,7 @@ namespace Laniakea {
                     throw new Exception("Remaining percentage or stale reading");
                 Console.WriteLine("OK  six hours and lowest non-stale percentage");
                 var dest=Directory.CreateDirectory(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"checks")).FullName;
-                CloudTests.Run(dest,sample);
+                CloudTests.Run(dest,root,sample);
                 MenuTests.Run(dest);ThemeIconTests.Run(dest);
                 DesktopTests.Run(dest,root);
                 if(args.Contains("--cache")){
@@ -178,9 +177,14 @@ namespace Laniakea {
                 var env=new SetupInfo{Codex=true,Agy=true,Claude=true,Chrome=true,Profile=false};
                 p.OpenSetup(env,true,false);capture("welcome");
                 p.SetTheme(false,false);capture("welcome-light");p.SetTheme(true,false);
+                p.CloudReady=p.CloudEnabled=()=>false;
+                p.CloudStatus=()=>"";
+                p.OpenSetup(new SetupInfo{Codex=true,Agy=true,Claude=true,Chrome=true,Profile=true},false,false);
+                p.OpenCloud();capture("pairing-login");
                 p.CloudReady=p.CloudEnabled=()=>true;
-                p.CloudStatus=()=>"已连接 · 最近同步 15:30";
-                p.CloudLink=()=>"https://laniakea-0123456789ab.example.workers.dev/#"+new string('A',43);
+                p.CloudUser=()=>"e-laniakea";
+                p.CloudStatus=()=>"@e-laniakea · 最近同步 15:30";
+                p.CloudLink=()=>"https://e-laniakea.github.io/Laniakea/#gh=0123456789abcdef0123456789abcdef.gho_"+new string('A',36);
                 p.OpenSetup(new SetupInfo{Codex=true,Agy=true,Claude=true,Chrome=true,Profile=true},false,false);capture("settings");
                 p.OpenCloud();capture("pairing-test");
                 p.EndSetup(false);p.UpdateView(snap,false,"","",snap.Due);

@@ -1,0 +1,585 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Laniakea">
+  <meta name="theme-color" content="#12141A" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#F5F6F8" media="(prefers-color-scheme: light)">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="icon" type="image/png" href="icon.png">
+  <title>Laniakea</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #F5F6F8;
+      --bar: rgba(245, 246, 248, 0.84);
+      --card: #FFFFFF;
+      --input: #F1F3F7;
+      --line: #E5E7EB;
+      --ink: #111318;
+      --sub: #525866;
+      --dim: #7C8496;
+      --accent: #181B22;
+      --accent-ink: #FFFFFF;
+      --good: #059669;
+      --warn: #D97706;
+      --danger: #DC2626;
+      --face: #111318;
+      --fold: #0284C7;
+      --fold-a: 0.52;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #12141A;
+        --bar: rgba(18, 20, 26, 0.84);
+        --card: #1A1D25;
+        --input: #16181F;
+        --line: #282D3A;
+        --ink: #F4F5F8;
+        --sub: #9AA2B2;
+        --dim: #6E7688;
+        --accent: #E5E7EB;
+        --accent-ink: #12141A;
+        --good: #10B981;
+        --warn: #F59E0B;
+        --danger: #EF4444;
+        --face: #F8FAFC;
+        --fold: #38BDF8;
+        --fold-a: 0.58;
+      }
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; margin: 0; background: var(--bg); color: var(--ink); }
+    body {
+      font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Segoe UI Variable", sans-serif;
+      font-variant-numeric: tabular-nums;
+      display: flex; flex-direction: column;
+      padding-bottom: env(safe-area-inset-bottom);
+      overflow-x: hidden;
+    }
+    .hidden { display: none !important; }
+    .topbar {
+      position: sticky; top: 0; z-index: 20;
+      padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+      background: var(--bar);
+      backdrop-filter: saturate(180%) blur(18px);
+      -webkit-backdrop-filter: saturate(180%) blur(18px);
+      border-bottom: 1px solid var(--line);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .star-badge {
+      width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
+      background: var(--card); border: 1px solid var(--line);
+      display: grid; place-items: center;
+    }
+    .star-badge svg { width: 20px; height: 20px; display: block; }
+    .brand-text { min-width: 0; }
+    .brand-title { font-size: 16px; font-weight: 700; letter-spacing: -0.3px; line-height: 1.2; }
+    .brand-user { font-size: 11px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .pill-btn {
+      border: 1px solid var(--line); background: var(--card); color: var(--ink);
+      border-radius: 999px; height: 32px; padding: 0 12px;
+      font: 600 13px/1 inherit; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .pill-btn:active { opacity: 0.72; }
+    .pill-btn:disabled { opacity: 0.45; cursor: default; }
+    .pill-btn.danger { color: var(--danger); }
+
+    .status-strip {
+      padding: 8px 16px 6px; font-size: 12px; color: var(--sub);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .status-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex-shrink: 0; }
+    .dot.online { background: var(--good); }
+    .dot.warn { background: var(--warn); }
+
+    .a2hs {
+      margin: 4px 14px 6px; padding: 10px 12px; border-radius: 12px;
+      background: var(--card); border: 1px solid var(--line);
+      font-size: 12px; color: var(--sub);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .a2hs button {
+      border: 0; background: transparent; color: var(--dim); font-size: 15px; cursor: pointer; padding: 2px 6px;
+    }
+
+    .board-host { width: 100%; flex: 1 1 auto; min-height: 0; }
+
+    /* Login screen */
+    .login-shell {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      padding: calc(24px + env(safe-area-inset-top)) 20px calc(28px + env(safe-area-inset-bottom));
+    }
+    .login-box { width: 100%; max-width: 392px; text-align: center; }
+    .hero-icon {
+      width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 16px;
+      background: var(--card); border: 1px solid var(--line);
+      display: grid; place-items: center; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+    }
+    .hero-icon svg { width: 38px; height: 38px; }
+    .login-box h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.6px; }
+    .login-box .lead { margin: 8px 0 20px; font-size: 13.5px; color: var(--sub); line-height: 1.55; }
+    .card {
+      text-align: left; background: var(--card); border: 1px solid var(--line);
+      border-radius: 18px; padding: 18px 16px;
+    }
+    .card-title { font-size: 14px; font-weight: 650; margin: 0 0 4px; }
+    .card-sub { font-size: 12px; color: var(--sub); margin: 0 0 12px; }
+    .field {
+      width: 100%; height: 46px; border-radius: 12px;
+      border: 1px solid var(--line); background: var(--input); color: var(--ink);
+      padding: 0 13px; font: 14px/1 inherit; outline: none;
+    }
+    .field:focus { border-color: var(--sub); }
+    .btn {
+      width: 100%; height: 46px; border-radius: 12px; border: 1px solid var(--line);
+      background: var(--card); color: var(--ink); font: 600 14.5px/1 inherit;
+      cursor: pointer; margin-top: 10px; display: inline-flex; align-items: center; justify-content: center;
+      text-decoration: none;
+    }
+    .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+    .btn:disabled { opacity: 0.5; cursor: default; }
+    .btn:active { opacity: 0.8; }
+    .msg {
+      margin: 12px 0 0; font-size: 12.5px; color: var(--warn);
+      min-height: 18px; text-align: center;
+    }
+    .foot { margin-top: 16px; font-size: 11.5px; color: var(--dim); line-height: 1.5; }
+    .empty-state {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 28px 24px; text-align: center; color: var(--sub); font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <main id="loginView" class="login-shell">
+    <div class="login-box">
+      <div class="hero-icon" aria-hidden="true">
+        <svg viewBox="0 0 100 100">
+          <path fill="var(--fold)" fill-opacity="var(--fold-a)" d="M53.6 17.8 Q55.0 14.0 56.4 17.8 L62.1 33.1 Q63.8 37.9 68.9 38.1 L85.2 38.7 Q89.2 38.9 86.0 41.4 L73.3 51.5 Q69.3 54.6 70.6 59.5 L75.1 75.2 Q76.2 79.1 72.8 76.9 L59.2 67.8 Q55.0 65.0 50.8 67.8 L37.2 76.9 Q33.8 79.1 34.9 75.2 L39.4 59.5 Q40.7 54.6 36.7 51.5 L24.0 41.4 Q20.8 38.9 24.8 38.7 L41.1 38.1 Q46.2 37.9 47.9 33.1 Z"/>
+          <path fill="var(--face)" d="M43.6 22.8 Q45.0 19.0 46.4 22.8 L52.1 38.1 Q53.8 42.9 58.9 43.1 L75.2 43.7 Q79.2 43.9 76.0 46.4 L63.3 56.5 Q59.3 59.6 60.6 64.5 L65.1 80.2 Q66.2 84.1 62.8 81.9 L49.2 72.8 Q45.0 70.0 40.8 72.8 L27.2 81.9 Q23.8 84.1 24.9 80.2 L29.4 64.5 Q30.7 59.6 26.7 56.5 L14.0 46.4 Q10.8 43.9 14.8 43.7 L31.1 43.1 Q36.2 42.9 37.9 38.1 Z"/>
+        </svg>
+      </div>
+      <h1>Laniakea</h1>
+      <p class="lead">使用同一 GitHub 账号同步电脑端 AI 额度<br>iPhone 添加到主屏幕即享原生全屏体验</p>
+
+      <form id="loginForm" class="card" autocomplete="off">
+        <div class="card-title">GitHub 同步口令或快捷链接</div>
+        <p class="card-sub">可用相机直接扫电脑二维码，或粘贴仅含 gist 权限的 GitHub Token。</p>
+        <input id="tokenField" class="field" type="password" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false"
+               placeholder="ghp_... / github_pat_... 或快捷链接" required>
+        <button id="loginBtn" class="btn primary" type="submit">登录并开启同步</button>
+        <a class="btn" href="https://github.com/settings/tokens/new?scopes=gist&description=Laniakea-Sync" target="_blank" rel="noopener noreferrer">去 GitHub 生成仅限 Gist 口令</a>
+      </form>
+      <div id="loginMsg" class="msg" role="status"></div>
+      <p class="foot">凭据仅保存在本机浏览器本地存储，直接与 GitHub API 通信，不经过任何第三方服务器。</p>
+    </div>
+  </main>
+
+  <section id="appView" class="hidden" style="display:flex;flex-direction:column;width:100%;flex:1 1 auto;min-height:0">
+    <header class="topbar">
+      <div class="brand">
+        <div class="star-badge" aria-hidden="true">
+          <svg viewBox="0 0 100 100">
+            <path fill="var(--fold)" fill-opacity="var(--fold-a)" d="M53.6 17.8 Q55.0 14.0 56.4 17.8 L62.1 33.1 Q63.8 37.9 68.9 38.1 L85.2 38.7 Q89.2 38.9 86.0 41.4 L73.3 51.5 Q69.3 54.6 70.6 59.5 L75.1 75.2 Q76.2 79.1 72.8 76.9 L59.2 67.8 Q55.0 65.0 50.8 67.8 L37.2 76.9 Q33.8 79.1 34.9 75.2 L39.4 59.5 Q40.7 54.6 36.7 51.5 L24.0 41.4 Q20.8 38.9 24.8 38.7 L41.1 38.1 Q46.2 37.9 47.9 33.1 Z"/>
+            <path fill="var(--face)" d="M43.6 22.8 Q45.0 19.0 46.4 22.8 L52.1 38.1 Q53.8 42.9 58.9 43.1 L75.2 43.7 Q79.2 43.9 76.0 46.4 L63.3 56.5 Q59.3 59.6 60.6 64.5 L65.1 80.2 Q66.2 84.1 62.8 81.9 L49.2 72.8 Q45.0 70.0 40.8 72.8 L27.2 81.9 Q23.8 84.1 24.9 80.2 L29.4 64.5 Q30.7 59.6 26.7 56.5 L14.0 46.4 Q10.8 43.9 14.8 43.7 L31.1 43.1 Q36.2 42.9 37.9 38.1 Z"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">Laniakea</div>
+          <div id="userBadge" class="brand-user">GitHub 同步</div>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="refreshBtn" class="pill-btn" type="button">刷新</button>
+        <button id="logoutBtn" class="pill-btn danger" type="button">退出</button>
+      </div>
+    </header>
+
+    <div class="status-strip">
+      <div class="status-left">
+        <span id="statusDot" class="dot"></span>
+        <span id="statusText">正在同步…</span>
+      </div>
+      <span id="syncTime"></span>
+    </div>
+
+    <div id="iosHint" class="a2hs hidden">
+      <span>iPhone 提示：点 Safari 底部「分享」→「添加到主屏幕」，即可全屏免浏览器打开。</span>
+      <button id="dismissHint" type="button" aria-label="关闭提示">×</button>
+    </div>
+
+    <div id="emptyState" class="empty-state hidden">正在从 GitHub 读取最新额度快照…</div>
+    <div id="boardHost" class="board-host hidden"></div>
+  </section>
+
+  <script>
+  (() => {
+    'use strict';
+    const STORE_KEY = 'laniakea.gh.v2';
+    const CACHE_KEY = 'laniakea.html.v2';
+    const GIST_FILE = 'laniakea-sync.json';
+    const HEARTBEAT_MS = 10 * 60 * 1000;
+    const THROTTLE_MS = 60 * 1000;
+    const MARK = '<meta name="application-name" content="Laniakea">';
+    const BAD_TAG = /<\s*(?:base|script|iframe|frame|object|embed|applet|audio|video|form|input|link|source|picture|textarea)\b|<\s*meta\b[^>]*?http-equiv\s*=\s*['"]?\s*(?:refresh|set-cookie)/i;
+
+    function resolveApiBase() {
+      const host = location.hostname;
+      if (host === '127.0.0.1' || host === 'localhost') {
+        const q = new URLSearchParams(location.search).get('api');
+        if (q && /^http:\/\/(?:127\.0\.0\.1|localhost):\d+$/.test(q)) return q;
+      }
+      return 'https://api.github.com';
+    }
+    const API_BASE = resolveApiBase();
+
+    const $ = id => document.getElementById(id);
+    const loginView = $('loginView'), appView = $('appView');
+    const loginForm = $('loginForm'), tokenField = $('tokenField'), loginBtn = $('loginBtn'), loginMsg = $('loginMsg');
+    const userBadge = $('userBadge'), refreshBtn = $('refreshBtn'), logoutBtn = $('logoutBtn');
+    const statusDot = $('statusDot'), statusText = $('statusText'), syncTime = $('syncTime');
+    const emptyState = $('emptyState'), boardHost = $('boardHost');
+    const iosHint = $('iosHint'), dismissHint = $('dismissHint');
+    const boardShadow = boardHost.attachShadow({ mode: 'open' });
+
+    let cred = null, etag = '', lastHtml = '', timer = 0, busy = false;
+
+    function validToken(s) { return typeof s === 'string' && /^[A-Za-z0-9_]{20,255}$/.test(s); }
+    function validGistId(s) { return typeof s === 'string' && /^[A-Za-z0-9]{16,64}$/.test(s); }
+
+    function parseInput(raw) {
+      const s = (raw || '').trim();
+      const m = s.match(/(?:^https:\/\/[^#\s]+#gh=|^laniakea-gh:\/\/|^#?gh=)([A-Za-z0-9]{16,64})\.([A-Za-z0-9_]{20,255})$/);
+      if (m) return { gistId: m[1], token: m[2] };
+      if (validToken(s)) return { gistId: '', token: s };
+      return null;
+    }
+
+    function fmtTime(ms) {
+      if (!ms || ms <= 0) return '';
+      const d = new Date(ms);
+      const p = n => String(n).padStart(2, '0');
+      return `${p(d.getMonth() + 1)}/${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    }
+
+    const ALLOWED_TAGS = new Set([
+      'DIV','SECTION','ARTICLE','MAIN','FOOTER','H1','H2','H3','P','SPAN','B','STRONG','SMALL','I','EM','BR','DETAILS','SUMMARY','SVG','PATH'
+    ]);
+    const ALLOWED_ATTRS = new Set(['class','style','viewbox','d','fill','fill-opacity','aria-hidden','tabindex','open']);
+    const SAFE_CSS = /^(?:[a-z-]+:\s*[0-9.]+%(?:\s*;\s*)?)+$/i;
+
+    function cloneSafeNode(node, doc) {
+      if (node.nodeType === 3) return doc.createTextNode(node.nodeValue || '');
+      if (node.nodeType !== 1) return null;
+      const tag = node.tagName.toUpperCase();
+      if (tag === 'HEADER') return null;
+      if (!ALLOWED_TAGS.has(tag)) return null;
+      const isSvg = tag === 'SVG' || tag === 'PATH';
+      const el = isSvg ? doc.createElementNS('http://www.w3.org/2000/svg', tag.toLowerCase()) : doc.createElement(tag.toLowerCase());
+      for (const attr of Array.from(node.attributes)) {
+        const name = attr.name.toLowerCase();
+        if (!ALLOWED_ATTRS.has(name)) continue;
+        if (name === 'style' && !SAFE_CSS.test(attr.value.trim())) continue;
+        el.setAttribute(attr.name, attr.value);
+      }
+      for (const child of Array.from(node.childNodes)) {
+        const safeChild = cloneSafeNode(child, doc);
+        if (safeChild) el.appendChild(safeChild);
+      }
+      return el;
+    }
+
+    function renderSanitizedHtml(html) {
+      if (typeof html !== 'string' || !html.includes(MARK) || BAD_TAG.test(html)) return false;
+      const doc = new DOMParser().parseFromString(html, 'text/html');
+      const wrap = doc.body && doc.body.querySelector('.wrap');
+      if (!wrap) return false;
+      const styleEl = doc.head && doc.head.querySelector('style');
+      let cssText = styleEl ? (styleEl.textContent || '') : '';
+      if (/@import|url\s*\(|expression\s*\(/i.test(cssText)) return false;
+      cssText = cssText.replace(/:root\b/g, ':host') + '\n.wrap{padding-top:4px!important;padding-bottom:32px!important}';
+      const frag = document.createDocumentFragment();
+      const styleNode = document.createElement('style');
+      styleNode.textContent = cssText;
+      frag.appendChild(styleNode);
+      const safeWrap = cloneSafeNode(wrap, document);
+      if (!safeWrap) return false;
+      frag.appendChild(safeWrap);
+      boardShadow.replaceChildren(frag);
+      return true;
+    }
+
+    async function ghFetch(path, opts = {}) {
+      const headers = {
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'Authorization': 'Bearer ' + (opts.token || cred.token),
+        ...(opts.headers || {})
+      };
+      if (opts.body) headers['Content-Type'] = 'application/json';
+      const res = await fetch(API_BASE + path, {
+        method: opts.method || 'GET',
+        headers,
+        body: opts.body,
+        cache: 'no-store'
+      });
+      return res;
+    }
+
+    async function connect(token, preferredGistId) {
+      const uRes = await ghFetch('/user', { token });
+      if (uRes.status === 401 || uRes.status === 403) throw new Error('GitHub 口令无效或缺少 gist 权限');
+      if (!uRes.ok) throw new Error('无法连接 GitHub (' + uRes.status + ')');
+      const u = await uRes.json();
+      const user = u && typeof u.login === 'string' ? u.login : '';
+      if (!user) throw new Error('无法读取 GitHub 用户名');
+
+      let gistId = '';
+      if (validGistId(preferredGistId)) {
+        const gRes = await ghFetch('/gists/' + preferredGistId, { token });
+        if (gRes.ok) {
+          const g = await gRes.json();
+          if (g && g.files && g.files[GIST_FILE]) gistId = preferredGistId;
+        }
+      }
+      if (!gistId) {
+        const lRes = await ghFetch('/gists?per_page=100', { token });
+        if (lRes.status === 401 || lRes.status === 403) throw new Error('口令缺少 gist 权限，请勾选 gist 后重试');
+        if (!lRes.ok) throw new Error('无法读取 GitHub Gist 列表');
+        const list = await lRes.json();
+        if (Array.isArray(list)) {
+          for (const g of list) {
+            if (g && g.files && g.files[GIST_FILE] && validGistId(g.id)) {
+              gistId = g.id;
+              break;
+            }
+          }
+        }
+      }
+      if (!gistId) throw new Error('未找到电脑端同步数据，请先在 Windows Laniakea 登录同一 GitHub 账号');
+      return { token, gistId, user };
+    }
+
+    function parseState(gistObj, respEtag) {
+      const file = gistObj && gistObj.files && gistObj.files[GIST_FILE];
+      const raw = file && typeof file.content === 'string' ? file.content : '';
+      if (!raw) return { online: false, busy: false, updatedAt: 0, heartbeatAt: 0, requested: 0, done: 0, result: '', html: '', etag: respEtag || '' };
+      const s = JSON.parse(raw);
+      const now = Date.now();
+      const hb = Number(s.heartbeatAt || 0);
+      const online = Boolean(s.online) && hb > 0 && (now - hb) <= HEARTBEAT_MS;
+      return {
+        online,
+        busy: online && Boolean(s.busy),
+        updatedAt: Number(s.updatedAt || 0),
+        heartbeatAt: hb,
+        requested: Number(s.requested || 0),
+        done: Number(s.done || 0),
+        result: typeof s.result === 'string' ? s.result : '',
+        html: typeof s.html === 'string' ? s.html : '',
+        etag: respEtag || ''
+      };
+    }
+
+    function showBoardHtml(html) {
+      if (!html) {
+        boardHost.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+        emptyState.textContent = '等待电脑上传首批快照…';
+        return;
+      }
+      if (html === lastHtml) return;
+      if (!renderSanitizedHtml(html)) {
+        boardHost.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+        emptyState.textContent = '快照格式校验未通过，请升级电脑端。';
+        return;
+      }
+      lastHtml = html;
+      emptyState.classList.add('hidden');
+      boardHost.classList.remove('hidden');
+    }
+
+    function applyState(st) {
+      const working = st.online && (st.busy || st.requested > st.done);
+      statusDot.className = 'dot ' + (st.online ? 'online' : 'warn');
+      if (!st.online) statusText.textContent = '电脑离线';
+      else if (st.busy) statusText.textContent = '电脑正在查询…';
+      else if (st.requested > st.done) statusText.textContent = '已请求刷新，等待电脑响应…';
+      else if (st.result === 'partial') statusText.textContent = '电脑在线 · 部分项目未更新';
+      else if (st.result === 'failed') statusText.textContent = '电脑在线 · 上次查询失败';
+      else statusText.textContent = '电脑在线 · GitHub 同步';
+      syncTime.textContent = st.updatedAt > 0 ? '同步于 ' + fmtTime(st.updatedAt) : '';
+      refreshBtn.textContent = working ? '刷新中' : '刷新';
+      refreshBtn.disabled = working;
+      if (st.html) {
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify({ html: st.html, updatedAt: st.updatedAt })); } catch {}
+        showBoardHtml(st.html);
+      } else {
+        showBoardHtml('');
+      }
+      schedule(working ? 8000 : 30000);
+    }
+
+    function schedule(ms) {
+      clearTimeout(timer);
+      if (!cred || document.hidden) return;
+      timer = setTimeout(() => poll(false), ms);
+    }
+
+    async function poll(requestRefresh) {
+      if (!cred || busy) return;
+      clearTimeout(timer);
+      busy = true;
+      refreshBtn.disabled = true;
+      if (requestRefresh) statusText.textContent = '正在请求电脑重新查询…';
+      try {
+        const headers = (!requestRefresh && etag) ? { 'If-None-Match': etag } : {};
+        const res = await ghFetch('/gists/' + cred.gistId, { headers });
+        if (res.status === 304) {
+          refreshBtn.disabled = false;
+          schedule(30000);
+          return;
+        }
+        if (res.status === 401 || res.status === 403 || res.status === 404) {
+          signOut('GitHub 登录已失效或 Gist 已删除，请重新登录。');
+          return;
+        }
+        if (!res.ok) throw new Error('读取失败 (' + res.status + ')');
+        const nextEtag = res.headers.get('ETag') || '';
+        let st = parseState(await res.json(), nextEtag);
+        if (requestRefresh && st.online) {
+          const now = Date.now();
+          if (!st.requested || now - st.requested >= THROTTLE_MS) {
+            const reqId = Math.max(now, Math.max(st.requested, st.done) + 1);
+            const nextPayload = {
+              v: 2, online: st.online, busy: st.busy, updatedAt: st.updatedAt,
+              heartbeatAt: st.heartbeatAt, requested: reqId, done: st.done,
+              result: st.result, html: st.html
+            };
+            const pRes = await ghFetch('/gists/' + cred.gistId, {
+              method: 'PATCH',
+              body: JSON.stringify({ files: { [GIST_FILE]: { content: JSON.stringify(nextPayload) } } })
+            });
+            if (!pRes.ok) throw new Error('发送刷新请求失败 (' + pRes.status + ')');
+            st = parseState(await pRes.json(), pRes.headers.get('ETag') || '');
+          }
+        }
+        if (st.etag) etag = st.etag;
+        applyState(st);
+      } catch (e) {
+        statusDot.className = 'dot warn';
+        statusText.textContent = (e && e.message ? e.message : '网络异常') + ' · 30 秒后重试';
+        refreshBtn.textContent = '刷新';
+        refreshBtn.disabled = false;
+        schedule(30000);
+      } finally {
+        busy = false;
+      }
+    }
+
+    function enterApp(active) {
+      cred = active;
+      etag = '';
+      lastHtml = '';
+      userBadge.textContent = '@' + active.user + ' · GitHub 同步';
+      loginView.classList.add('hidden');
+      appView.classList.remove('hidden');
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+      const standalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+      if (isIOS && !standalone && !localStorage.getItem('laniakea.a2hs.dismissed')) {
+        iosHint.classList.remove('hidden');
+      }
+      try {
+        const cached = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null');
+        if (cached && cached.html) {
+          showBoardHtml(cached.html);
+          syncTime.textContent = cached.updatedAt ? '缓存于 ' + fmtTime(cached.updatedAt) : '';
+        } else {
+          emptyState.classList.remove('hidden');
+        }
+      } catch { emptyState.classList.remove('hidden'); }
+      poll(false);
+    }
+
+    function signOut(msg) {
+      clearTimeout(timer);
+      cred = null; etag = ''; lastHtml = '';
+      try { localStorage.removeItem(STORE_KEY); localStorage.removeItem(CACHE_KEY); } catch {}
+      boardShadow.replaceChildren();
+      appView.classList.add('hidden');
+      loginView.classList.remove('hidden');
+      loginMsg.textContent = msg || '';
+    }
+
+    async function doLogin(raw) {
+      const parsed = parseInput(raw);
+      if (!parsed) {
+        loginMsg.textContent = '格式无效：请粘贴 GitHub Token（仅需 gist 权限）或电脑生成的快捷链接。';
+        return;
+      }
+      loginBtn.disabled = true;
+      loginBtn.textContent = '正在连接 GitHub…';
+      loginMsg.textContent = '';
+      try {
+        const active = await connect(parsed.token, parsed.gistId);
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(active)); } catch {}
+        tokenField.value = '';
+        enterApp(active);
+      } catch (e) {
+        loginMsg.textContent = e && e.message ? e.message : '连接 GitHub 失败，请检查网络后重试。';
+      } finally {
+        loginBtn.disabled = false;
+        loginBtn.textContent = '登录并开启同步';
+      }
+    }
+
+    loginForm.addEventListener('submit', e => { e.preventDefault(); doLogin(tokenField.value); });
+    refreshBtn.addEventListener('click', () => poll(true));
+    logoutBtn.addEventListener('click', () => {
+      if (confirm('退出 GitHub 同步并清除本机凭据？重新登录同一 GitHub 账号即可恢复。')) signOut('');
+    });
+    dismissHint.addEventListener('click', () => {
+      iosHint.classList.add('hidden');
+      try { localStorage.setItem('laniakea.a2hs.dismissed', '1'); } catch {}
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) clearTimeout(timer);
+      else if (cred) poll(false);
+    });
+
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    // Boot: check URL #gh=<gistId>.<token> fragment first (stripped immediately), then localStorage.
+    function consumeHash() {
+      const hash = location.hash || '';
+      if (!parseInput(hash)) return false;
+      try { history.replaceState(null, '', location.pathname + location.search); } catch {}
+      doLogin(hash);
+      return true;
+    }
+    window.addEventListener('hashchange', consumeHash);
+    if (!consumeHash()) {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+        if (saved && validToken(saved.token) && validGistId(saved.gistId) && saved.user) {
+          enterApp(saved);
+        }
+      } catch {}
+    }
+  })();
+  </script>
+</body>
+</html>

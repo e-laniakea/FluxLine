@@ -1,6 +1,0 @@
-.wrangler/
-.dev.vars*
-.env
-.env.*
-*.local
-coverage/

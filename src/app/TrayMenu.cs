@@ -21,7 +21,7 @@ namespace Laniakea {
             OpenItem.Font=new Font(Font,FontStyle.Bold);
             RefreshItem=Items.Add("立即刷新");
             StripItem=Items.Add("桌面悬浮条");
-            PairItem=Items.Add("手机配对");
+            PairItem=Items.Add("手机同步");
             SettingsItem=Items.Add("设置");
             Items.Add(new ToolStripSeparator());
             ExitItem=Items.Add("退出");

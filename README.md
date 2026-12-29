@@ -6,9 +6,10 @@
 
 **轻量原生 Windows AI 额度托盘看板**
 
-一屏掌握 **Claude Code**、**ChatGPT / Codex**、**Google**、**Antigravity** 与 **OpenAI API 赠金** 剩余配额
+一屏掌握 **Claude Code**、**ChatGPT / Codex**、**Google**、**Antigravity** 与 **OpenAI API 赠金** 剩余配额  
+通过 **GitHub 私有 Gist** 零部署同步至 **Android APK** 与 **iPhone Safari PWA**
 
-[下载最新版](https://github.com/e-laniakea/Laniakea/releases/latest) · [使用指南](docs/QUICKSTART.md) · [云端同步部署](docs/DEPLOY.md) · [隐私说明](docs/PRIVACY.md) · [Android 客户端](android/README.md)
+[下载最新版](https://github.com/e-laniakea/Laniakea/releases/latest) · [使用指南](docs/QUICKSTART.md) · [手机同步](docs/MOBILE.md) · [隐私说明](docs/PRIVACY.md) · [Android](android/README.md)
 
 </div>
 
@@ -21,7 +22,7 @@
 | <img src="docs/images/overview-bento.png" width="260" alt="焦点看板" /> | <img src="docs/images/overview-control.png" width="260" alt="控制中心" /> | <img src="docs/images/overview-ring.png" width="260" alt="精密星环" /> |
 
 <details>
-<summary>查看更多截图（浅色主题 · 平台详情 · 桌面悬浮条 · 设置）</summary>
+<summary>查看更多截图（浅色主题 · 平台详情 · 手机端 · 悬浮条 · 设置）</summary>
 
 <br />
 
@@ -33,14 +34,18 @@
 | :---: | :---: | :---: |
 | <img src="docs/images/claude.png" width="260" alt="Claude Code" /> | <img src="docs/images/google.png" width="260" alt="Google" /> | <img src="docs/images/chatgpt.png" width="260" alt="ChatGPT" /> |
 
+| Android APK（深色） | iPhone PWA（深色） | 设置面板 |
+| :---: | :---: | :---: |
+| <img src="docs/images/android-board-dark.png" width="220" alt="Android 深色" /> | <img src="docs/images/iphone-board-dark.png" width="220" alt="iPhone 深色" /> | <img src="docs/images/settings.png" width="240" alt="设置面板" /> |
+
+| Android APK（浅色） | iPhone PWA（浅色） | 桌面同步页 |
+| :---: | :---: | :---: |
+| <img src="docs/images/android-board-light.png" width="220" alt="Android 浅色" /> | <img src="docs/images/iphone-board-light.png" width="220" alt="iPhone 浅色" /> | <img src="docs/images/pairing-test.png" width="240" alt="桌面手机同步" /> |
+
 <p align="center">
   <img src="docs/images/strip-dark.png" height="44" alt="桌面悬浮条深色" />
   &nbsp;&nbsp;
   <img src="docs/images/strip-light.png" height="44" alt="桌面悬浮条浅色" />
-</p>
-
-<p align="center">
-  <img src="docs/images/settings.png" width="260" alt="设置面板" />
 </p>
 
 </details>
@@ -49,18 +54,18 @@
 
 ### 核心特性
 
-- **极简纯原生**：基于 .NET Framework 4.8 WPF，单文件可执行程序仅 `~490 KB`，零 Electron / WebView2，无需安装浏览器插件。
-- **三套风格 + 深浅自适应**：顶栏一键切换「焦点看板 / 控制中心 / 精密星环」，克制单色语义体系，仅消耗偏快或低额窗口亮起提醒。
-- **统一剩余 % + 节奏预判**：所有窗口统一展示剩余百分比与 **Pace 时间基准标线**，实时提示偏快预计耗尽时间。
-- **零打扰常驻与提醒**：支持置顶桌面悬浮条、托盘低额红/黄点状态指示，以及 Windows 原生低额预警与满血重置通知。
-- **端到端加密云同步（可选）**：自托管至个人 Cloudflare Workers，手机通过 Android 客户端或浏览器扫码远程查看与触发刷新。
+- **极简纯原生**：.NET Framework 4.8 WPF 单文件仅 `~500 KB`，零 Electron / WebView2，无浏览器插件。
+- **三套风格 + 深浅自适应**：顶栏一键切换「焦点看板 / 控制中心 / 精密星环」，克制单色语义体系，仅偏快或低额窗口亮起提醒。
+- **统一剩余 % + 节奏预判**：全平台统一展示剩余百分比与 **Pace 时间基准标线**，实时提示预计耗尽时间。
+- **常驻悬浮条与系统提醒**：支持可拖动桌面迷你悬浮条、托盘低额红/黄点，以及 Windows 低额预警与满血重置通知。
+- **GitHub 账号零部署手机同步**：无需服务器或 Cloudflare，登录同一 GitHub 账号即可通过私有 Gist 同步至 **Android（111 KB 原生 APK）** 与 **iPhone（Safari PWA）**，支持 5G 查看与远程触发电脑刷新。
 
 ---
 
 ### 快速开始
 
-1. **仅电脑桌面使用**：前往 [Releases](https://github.com/e-laniakea/Laniakea/releases/latest) 下载 `Laniakea-3.6.15-win-x64.exe`，退出旧版托盘后双击运行。
-2. **手机远程同步**：下载 `Laniakea-3.6.15-Cloud-win-x64.zip` 解压，双击 `开始部署.cmd` 完成 Cloudflare 授权，随后在托盘菜单点击「手机配对」扫码即可（详见 [云端部署指南](docs/DEPLOY.md)）。
+1. **Windows 电脑**：从 [Releases](https://github.com/e-laniakea/Laniakea/releases/latest) 下载 `Laniakea-3.6.16-win-x64.exe` 双击运行。
+2. **手机同步（可选）**：在电脑托盘点击 **「手机同步」** 登录 GitHub；Android 安装 `Laniakea-3.6.16-Android.apk` 登录同一账号（或扫码），iPhone 直接相机扫码在 Safari 中「添加到主屏幕」即可（详见 [手机同步指南](docs/MOBILE.md)）。
 
 ### 支持的数据来源
 
@@ -79,30 +84,29 @@
 ```text
 Laniakea/
 ├── src/
-│   ├── app/          # Windows 托盘宿主、WPF 面板、三套风格与云端传输
-│   ├── core/         # 数据模型、Claude/Codex/Agy 客户端、本地存储与预警
+│   ├── app/          # Windows 托盘、WPF 面板、三套风格与 GitHub Gist 同步
+│   ├── core/         # 数据模型、Claude/Codex/Agy 客户端、存储与预警
 │   ├── readers/      # 隔离无头浏览器页面读取脚本
 │   ├── assets/       # 应用图标资源
 │   ├── Laniakea.csproj
 │   └── app.manifest
-├── cloud/            # Cloudflare Workers + Durable Object 云端同步服务
-├── android/          # Android 扫码查看客户端
-├── scripts/          # 构建、图标生成与 Cloudflare 一键部署脚本
-├── tests/            # 桌面端 C#、页面读取脚本与 PowerShell 自动化测试
-└── docs/             # 部署指南、隐私说明、使用文档与界面截图
+├── android/          # Android 原生客户端 (Java · 111 KB APK)
+├── mobile/           # Apple / iPhone Safari 零部署 PWA
+├── scripts/          # 构建与图标生成脚本
+├── tests/            # 桌面端 C#、页面读取脚本与 iOS PWA 自动化测试
+└── docs/             # 使用指南、手机同步说明、隐私说明与界面截图
 ```
 
 ---
 
 ### 开发与构建
 
-环境要求：Windows x64、.NET Framework 4.8、Visual Studio 2022 Build Tools（C# 工具链）、Node.js 22+。
+环境要求：Windows x64、.NET Framework 4.8、Visual Studio 2022 Build Tools、Node.js 22+（Android 构建另需 JDK 11+ 与 Android SDK 34/35）。
 
 ```powershell
-npm test                                    # 运行全套桌面与页面读取测试
-npm run pack:release                        # 编译独立单文件 EXE 至 release/
-npm run test:release                        # 校验独立 EXE 完整性与自检
-.\scripts\Quick-Deploy.ps1 -PackageOnly     # 打包 Cloudflare 便携部署 ZIP
+npm test                     # 运行桌面端与页面读取测试
+npm run test:mobile          # 运行 iPhone 15 Pro PWA 端到端测试
+npm run pack:release         # 编译独立单文件 EXE 至 release/
+npm run test:release         # 校验独立 EXE 完整性与自检
+.\android\build.ps1 -RunTests # 运行 Android 单元测试并构建签名 APK
 ```
-
-> 更多测试命令（`npm run test:setup`、`npm run test:window`、`node cloud/test-protocol.mjs`、`.\tests\scripts\NodeBootstrap.ps1`）及 Android 构建说明见 [云端部署指南](docs/DEPLOY.md) 与 [Android 文档](android/README.md)。
