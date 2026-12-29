@@ -122,7 +122,7 @@ namespace Laniakea {
             cancel.ThrowIfCancellationRequested();
             var req=(HttpWebRequest)WebRequest.Create(url);
             req.Method=method;
-            req.UserAgent="Laniakea/3.6.16";
+            req.UserAgent="Laniakea/3.6.17";
             req.Accept="application/vnd.github+json";
             req.Headers["X-GitHub-Api-Version"]="2022-11-28";
             if(!string.IsNullOrEmpty(token))req.Headers[HttpRequestHeader.Authorization]="Bearer "+token;

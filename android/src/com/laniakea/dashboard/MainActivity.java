@@ -24,10 +24,16 @@ import java.util.concurrent.*;
 public final class MainActivity extends Activity {
     private static final int SCAN = 13;
     private static final String CRED = "sealedGitHub", CACHE = "verifiedHtml", UPDATED = "snapshotTime";
+    private static final String DEV_CODE = "devCode", DEV_USER = "devUser", DEV_URI = "devUri",
+        DEV_INT = "devInt", DEV_END = "devEnd";
+
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private final Runnable tick = this::load;
+    private final Runnable deviceTick = () -> pollPendingDevice(false);
+
     private Future<?> request;
+    private Future<?> deviceRequest;
     private boolean visible;
     private int generation;
     private SharedPreferences prefs;
@@ -35,6 +41,12 @@ public final class MainActivity extends Activity {
     private String lastPage, lastEtag;
     private boolean permanent;
     private long updatedAt;
+
+    // Pending GitHub Device Flow state (survives browser switch & OS Activity recreation).
+    private String pendingDeviceCode, pendingUserCode, pendingUri;
+    private int pendingIntervalSec;
+    private long pendingDeadlineMs;
+
     private LinearLayout holder;
     private EditText tokenInput;
     private TextView state;
@@ -57,6 +69,8 @@ public final class MainActivity extends Activity {
         alert = dark ? 0xfff59e0b : 0xffd97706;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
         prefs = getSharedPreferences("local", MODE_PRIVATE);
+        loadPendingDevice();
+
         holder = stack();
         holder.setBackgroundColor(bg);
         holder.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -72,8 +86,53 @@ public final class MainActivity extends Activity {
         });
         setContentView(holder);
         holder.requestApplyInsets();
+
         if (prefs.contains(CRED)) restore();
+        else if (hasPendingDevice()) showDeviceWaiting();
         else entry();
+    }
+
+    private void loadPendingDevice() {
+        long end = prefs.getLong(DEV_END, 0);
+        String dc = prefs.getString(DEV_CODE, "");
+        String uc = prefs.getString(DEV_USER, "");
+        String uri = prefs.getString(DEV_URI, "");
+        int interval = prefs.getInt(DEV_INT, 5);
+        if (!dc.isEmpty() && !uc.isEmpty() && end > System.currentTimeMillis()) {
+            pendingDeviceCode = dc; pendingUserCode = uc; pendingUri = uri;
+            pendingIntervalSec = Math.max(5, interval); pendingDeadlineMs = end;
+        } else {
+            clearPendingDevice();
+        }
+    }
+
+    private void savePendingDevice(Cloud.DeviceCode code) {
+        pendingDeviceCode = code.deviceCode;
+        pendingUserCode = code.userCode;
+        pendingUri = code.verificationUri;
+        pendingIntervalSec = Math.max(5, code.intervalSec);
+        pendingDeadlineMs = System.currentTimeMillis() + code.expiresInSec * 1000L;
+        prefs.edit()
+            .putString(DEV_CODE, pendingDeviceCode)
+            .putString(DEV_USER, pendingUserCode)
+            .putString(DEV_URI, pendingUri)
+            .putInt(DEV_INT, pendingIntervalSec)
+            .putLong(DEV_END, pendingDeadlineMs)
+            .apply();
+    }
+
+    private void clearPendingDevice() {
+        handler.removeCallbacks(deviceTick);
+        if (deviceRequest != null) { deviceRequest.cancel(true); deviceRequest = null; }
+        pendingDeviceCode = pendingUserCode = pendingUri = null;
+        pendingDeadlineMs = 0;
+        if (prefs != null) {
+            prefs.edit().remove(DEV_CODE).remove(DEV_USER).remove(DEV_URI).remove(DEV_INT).remove(DEV_END).apply();
+        }
+    }
+
+    private boolean hasPendingDevice() {
+        return pendingDeviceCode != null && pendingDeadlineMs > System.currentTimeMillis();
     }
 
     private void restore() {
@@ -115,16 +174,21 @@ public final class MainActivity extends Activity {
         super.onStart();
         visible = true;
         if (page != null && client != null) load();
+        else if (hasPendingDevice()) pollPendingDevice(true);
     }
 
     @Override public void onStop() {
         visible = false;
+        // Stop dashboard polling, but NEVER wipe pending GitHub Device Flow state when user switches to browser!
+        handler.removeCallbacks(deviceTick);
         cancel();
         if (page != null) page.onPause();
         super.onStop();
     }
 
     @Override public void onDestroy() {
+        handler.removeCallbacks(deviceTick);
+        if (deviceRequest != null) deviceRequest.cancel(true);
         cancel();
         io.shutdownNow();
         destroyPage();
@@ -228,25 +292,15 @@ public final class MainActivity extends Activity {
         return h;
     }
 
-    private void entry() {
-        cancel();
-        destroyPage();
-        client = null;
-        lastPage = lastEtag = null;
-        permanent = false;
-        updatedAt = 0;
-        refresh = null;
+    private LinearLayout centeredFrame() {
         holder.removeAllViews();
-
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         holder.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
-
         LinearLayout center = stack();
         center.setGravity(Gravity.CENTER);
         center.setPadding(px(22), px(28), px(22), px(34));
         scroll.addView(center, -1, -2);
-
         LinearLayout outer = new LinearLayout(this) {
             @Override protected void onMeasure(int width, int height) {
                 int bounded = Math.min(MeasureSpec.getSize(width), px(420));
@@ -256,16 +310,26 @@ public final class MainActivity extends Activity {
         outer.setOrientation(LinearLayout.VERTICAL);
         outer.setGravity(Gravity.CENTER_HORIZONTAL);
         center.addView(outer, line(0, 0));
-
         ImageView mark = new ImageView(this);
         mark.setImageResource(R.drawable.icon);
         mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         outer.addView(mark, px(64), px(64));
-
         TextView name = label("Laniakea", 26, text, true);
         name.setGravity(Gravity.CENTER);
         outer.addView(name, line(14, 0));
+        return outer;
+    }
 
+    private void entry() {
+        cancel();
+        destroyPage();
+        client = null;
+        lastPage = lastEtag = null;
+        permanent = false;
+        updatedAt = 0;
+        refresh = null;
+
+        LinearLayout outer = centeredFrame();
         TextView guide = label("登录同一 GitHub 账号即可自动同步电脑端 AI 额度\n无需部署服务器", 14, muted, false);
         guide.setGravity(Gravity.CENTER);
         outer.addView(guide, line(10, 0));
@@ -329,38 +393,150 @@ public final class MainActivity extends Activity {
         outer.addView(foot, line(16, 0));
     }
 
+    private void showDeviceWaiting() {
+        tokenInput = null;
+        LinearLayout outer = centeredFrame();
+        TextView subtitle = label("在浏览器输入下方 8 位验证码并点击确认授权\n完成后切回本应用将自动登录", 14, muted, false);
+        subtitle.setGravity(Gravity.CENTER);
+        outer.addView(subtitle, line(10, 0));
+
+        LinearLayout card = stack();
+        card.setBackground(box(tile, 16, true));
+        card.setPadding(px(18), px(20), px(18), px(18));
+        card.setGravity(Gravity.CENTER_HORIZONTAL);
+        outer.addView(card, line(20, 0));
+
+        TextView codeView = label(pendingUserCode == null ? "" : pendingUserCode, 30, text, true);
+        codeView.setGravity(Gravity.CENTER);
+        codeView.setLetterSpacing(0.08f);
+        card.addView(codeView, line(0, 0));
+
+        state = label("授权码已复制 · 正在等待 GitHub 确认…", 13, muted, false);
+        state.setGravity(Gravity.CENTER);
+        state.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        card.addView(state, line(10, 0));
+
+        Button checkNow = button("我已完成授权，立即检查", true, v -> pollPendingDevice(true));
+        card.addView(checkNow, line(18, 48));
+
+        Button openBrowser = button("复制验证码并打开 GitHub 授权页", false, v -> {
+            copyCode(pendingUserCode);
+            openAuthBrowser(pendingUri);
+        });
+        card.addView(openBrowser, line(10, 46));
+
+        Button cancelBtn = barButton("取消并返回", v -> {
+            clearPendingDevice();
+            entry();
+        });
+        outer.addView(cancelBtn, line(12, 46));
+    }
+
+    private void copyCode(String code) {
+        if (code == null || code.isEmpty()) return;
+        ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("GitHub Code", code));
+    }
+
+    private void openAuthBrowser(String uri) {
+        String target = (uri == null || uri.isEmpty()) ? "https://github.com/login/device" : uri;
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(target))); }
+        catch (Exception ignored) { error("无法自动打开浏览器，请手动访问 " + target); }
+    }
+
     private void startDeviceLogin() {
-        if (request != null) return;
-        int id = ++generation;
+        if (deviceRequest != null) return;
         state.setVisibility(View.VISIBLE);
         state.setTextColor(muted);
         state.setText("正在向 GitHub 请求授权码…");
-        request = io.submit(() -> {
+        deviceRequest = io.submit(() -> {
             try {
-                Dashboard.Open open = this::openUrl;
-                Cloud.DeviceCode code = Cloud.requestDeviceCode(open, Cloud.OAUTH_CLIENT_ID);
+                Cloud.DeviceCode code = Cloud.requestDeviceCode(this::openUrl, Cloud.OAUTH_CLIENT_ID);
                 handler.post(() -> {
-                    if (generation != id) return;
-                    ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                    if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("GitHub Code", code.userCode));
-                    state.setTextColor(text);
-                    state.setText("授权码：" + code.userCode + "（已复制）\n正在打开浏览器，请确认授权…");
-                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(code.verificationUri))); }
-                    catch (Exception ignored) {}
-                });
-                String token = Cloud.pollDeviceToken(open, Cloud.OAUTH_CLIENT_ID, code);
-                Cloud connected = Cloud.connect(open, token, "");
-                String sealed = sealQuietly(connected);
-                handler.post(() -> {
-                    if (generation != id || isFinishing() || isDestroyed()) return;
-                    request = null;
-                    saveAndShow(connected, sealed);
+                    deviceRequest = null;
+                    if (isFinishing() || isDestroyed()) return;
+                    savePendingDevice(code);
+                    copyCode(code.userCode);
+                    showDeviceWaiting();
+                    openAuthBrowser(code.verificationUri);
+                    handler.postDelayed(deviceTick, pendingIntervalSec * 1000L);
                 });
             } catch (Exception e) {
                 handler.post(() -> {
-                    if (generation != id) return;
-                    request = null;
-                    error(e instanceof Dashboard.Error ? e.getMessage() : "GitHub 授权失败，请检查网络后重试。");
+                    deviceRequest = null;
+                    if (isFinishing() || isDestroyed()) return;
+                    error(e instanceof Dashboard.Error ? e.getMessage() : "无法连接 GitHub，请检查手机网络或代理后重试。");
+                });
+            }
+        });
+    }
+
+    private void pollPendingDevice(boolean manualOrResume) {
+        if (!hasPendingDevice()) {
+            clearPendingDevice();
+            if (page == null) { entry(); error("授权码已过期，请重新点击一键登录。"); }
+            return;
+        }
+        if (deviceRequest != null) return;
+        handler.removeCallbacks(deviceTick);
+        String dc = pendingDeviceCode;
+        if (manualOrResume && state != null) {
+            state.setVisibility(View.VISIBLE);
+            state.setTextColor(muted);
+            state.setText("正在向 GitHub 确认授权结果…");
+        }
+        deviceRequest = io.submit(() -> {
+            try {
+                Dashboard.Open open = this::openUrl;
+                Cloud.DevicePoll poll = Cloud.pollDeviceOnce(open, Cloud.OAUTH_CLIENT_ID, dc);
+                if (!poll.token.isEmpty()) {
+                    Cloud connected = Cloud.connect(open, poll.token, "");
+                    String sealed = sealQuietly(connected);
+                    handler.post(() -> {
+                        deviceRequest = null;
+                        clearPendingDevice();
+                        if (isFinishing() || isDestroyed()) return;
+                        saveAndShow(connected, sealed);
+                    });
+                    return;
+                }
+                handler.post(() -> {
+                    deviceRequest = null;
+                    if (isFinishing() || isDestroyed() || !hasPendingDevice()) return;
+                    if (poll.pending) {
+                        if (poll.slowDown) {
+                            pendingIntervalSec += 5;
+                            prefs.edit().putInt(DEV_INT, pendingIntervalSec).apply();
+                        }
+                        if (state != null) {
+                            state.setTextColor(muted);
+                            state.setText("等待你在浏览器确认授权…（" + pendingIntervalSec + " 秒后自动重试）");
+                        }
+                        if (visible) handler.postDelayed(deviceTick, pendingIntervalSec * 1000L);
+                    } else {
+                        clearPendingDevice();
+                        entry();
+                        error(poll.error);
+                    }
+                });
+            } catch (Exception e) {
+                handler.post(() -> {
+                    deviceRequest = null;
+                    if (isFinishing() || isDestroyed()) return;
+                    if (e instanceof Dashboard.Error) {
+                        // e.g. PC hasn't signed in to GitHub yet: keep waiting screen with clear hint!
+                        if (state != null) {
+                            state.setTextColor(alert);
+                            state.setText(e.getMessage());
+                        }
+                        if (visible && hasPendingDevice()) handler.postDelayed(deviceTick, 8000L);
+                    } else {
+                        if (state != null) {
+                            state.setTextColor(alert);
+                            state.setText("暂时无法连接 GitHub，正在重试…");
+                        }
+                        if (visible && hasPendingDevice()) handler.postDelayed(deviceTick, Math.max(5, pendingIntervalSec) * 1000L);
+                    }
                 });
             }
         });
@@ -443,11 +619,11 @@ public final class MainActivity extends Activity {
                 connectAsync(parsed.token, parsed.gistId);
             } catch (IOException e) { error(e.getMessage()); }
         } else if (result == ScanActivity.DENIED) {
-            error("未授权相机权限，可在上方直接粘贴 GitHub 同步口令。");
+            error("未授权相机权限，可在上方使用一键登录或粘贴同步口令。");
         } else if (result == ScanActivity.UNAVAILABLE) {
-            error("相机不可用，请重试或粘贴同步口令。");
+            error("相机不可用，请重试或改用一键登录。");
         } else if (result == ScanActivity.TIMEOUT) {
-            error("扫码超时，请靠近屏幕重试或粘贴同步口令。");
+            error("扫码超时，请靠近屏幕重试或改用一键登录。");
         }
     }
 
@@ -457,6 +633,7 @@ public final class MainActivity extends Activity {
 
     private void display(Cloud active, boolean savedPermanent) {
         cancel();
+        clearPendingDevice();
         destroyPage();
         client = active;
         permanent = savedPermanent;
@@ -515,6 +692,7 @@ public final class MainActivity extends Activity {
     }
 
     private void forget() {
+        clearPendingDevice();
         prefs.edit().remove("pairedEndpoint").remove("sealedCloud").remove(CRED).remove(CACHE).remove(UPDATED).apply();
         io.submit(Pairing::forget);
     }

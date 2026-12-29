@@ -108,7 +108,7 @@ if (Test-Path -LiteralPath $assets -PathType Container) { $link += @('-A',$asset
 Invoke-LaniakeaTool $aapt ($link + "$work\resources.zip")
 function Confirm-LaniakeaManifest([string]$Path) {
     $info = (Invoke-LaniakeaTool $aapt @('dump','badging',$Path)) -join [Environment]::NewLine
-    foreach ($required in "package: name='com.laniakea.dashboard'", "versionCode='30616'", "versionName='3.6.16'", "targetSdkVersion:'$targetApi'", "launchable-activity:") {
+    foreach ($required in "package: name='com.laniakea.dashboard'", "versionCode='30617'", "versionName='3.6.17'", "targetSdkVersion:'$targetApi'", "launchable-activity:") {
         if (!$info.Contains($required)) { throw "APK validation failed for $required." }
     }
     if (!$info.Contains("sdkVersion:'26'") -and !$info.Contains("minSdkVersion:'26'")) {

@@ -139,11 +139,12 @@ namespace Laniakea {
             bool hasImage=!string.IsNullOrEmpty(address)&&address.Length<=154;
             if(hasImage){
                 var bmp=ShareQr.Render(address);
-                double side=Math.Min(192,bmp.PixelWidth*4.2/6);
+                // Render at exact 1:1 native integer pixel size (Scale=6 from ShareQr) so zero aliasing/blur occurs on monitor screens.
+                double side=Math.Min(294,bmp.PixelWidth);
+                var qrImg=new Image{Source=bmp,Width=side,Height=side,Stretch=Stretch.Uniform,SnapsToDevicePixels=true};
+                RenderOptions.SetBitmapScalingMode(qrImg,BitmapScalingMode.NearestNeighbor);
                 var frame=new Border{Background=Brushes.White,CornerRadius=new CornerRadius(12),Padding=new Thickness(10),
-                    HorizontalAlignment=HorizontalAlignment.Center,Margin=M(0,8,0,6),
-                    Child=new Image{Source=bmp,Width=side,Height=side}};
-                RenderOptions.SetBitmapScalingMode(frame.Child,BitmapScalingMode.NearestNeighbor);
+                    HorizontalAlignment=HorizontalAlignment.Center,Margin=M(0,4,0,6),SnapsToDevicePixels=true,Child=qrImg};
                 body.Children.Add(frame);
                 PairText("Android 登录同一 GitHub 账号，或手机直接扫码秒连",13,Ink,4,true);
                 PairText("iPhone 扫码在 Safari 打开 →「添加到主屏幕」即成全屏 App",11.5,Sub,4);

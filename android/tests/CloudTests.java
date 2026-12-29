@@ -129,11 +129,33 @@ public final class CloudTests {
         reject(() -> auto.fetch(url -> new Mock(url, 401, "{}", ""), null), "401 unauthorized");
         reject(() -> auto.page(DashboardTests.doc("<script>alert(1)</script>")), "active XSS script");
 
-        // Device Flow request test
+        // Device Flow request + single-shot poll lifecycle test (pending -> slow_down -> token)
         Cloud.DeviceCode dc = Cloud.requestDeviceCode(
             url -> new Mock(url, 200, "{\"device_code\":\"d1\",\"user_code\":\"WXYZ-1234\",\"verification_uri\":\"https://github.com/login/device\",\"interval\":5,\"expires_in\":900}", ""),
             "Ov23Test");
         check("WXYZ-1234".equals(dc.userCode), "device flow user code");
+        Cloud.DevicePoll p1 = Cloud.pollDeviceOnce(url -> new Mock(url, 200, "{\"error\":\"authorization_pending\"}", ""), "Ov23Test", "d1");
+        check(p1.pending && !p1.slowDown && p1.token.isEmpty(), "device flow pending");
+        Cloud.DevicePoll p2 = Cloud.pollDeviceOnce(url -> new Mock(url, 200, "{\"error\":\"slow_down\"}", ""), "Ov23Test", "d1");
+        check(p2.pending && p2.slowDown, "device flow slow_down");
+        Cloud.DevicePoll p3 = Cloud.pollDeviceOnce(url -> new Mock(url, 200, "{\"access_token\":\"" + TOKEN + "\"}", ""), "Ov23Test", "d1");
+        check(!p3.pending && TOKEN.equals(p3.token), "device flow granted token");
+
+        // Auto-create gist when phone logs in before PC
+        Cloud autoCreated = Cloud.connect(url -> {
+            String path = url.getPath();
+            if ("/user".equals(path)) return new Mock(url, 200, "{\"login\":\"e-laniakea\"}", "");
+            if ("/gists".equals(path)) {
+                return new Mock(url, 200, "[]", "") {
+                    @Override public void setRequestMethod(String m) {
+                        super.setRequestMethod(m);
+                        if ("POST".equals(m)) { this.status = 201; this.response = "{\"id\":\"" + GIST_ID + "\"}"; }
+                    }
+                };
+            }
+            return new Mock(url, 404, "{}", "");
+        }, TOKEN, "");
+        check(GIST_ID.equals(autoCreated.gistId), "phone auto-created gist before PC login");
 
         System.out.println("OK  GitHub Gist connect, ETag 304, PATCH refresh, Device Flow, offline expiry and XSS guard");
         if (args.length > 0) {

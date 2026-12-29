@@ -136,7 +136,7 @@ namespace Laniakea {
             var req=(HttpWebRequest)WebRequest.Create(Endpoint);
             req.Method="GET";
             req.Accept="application/json";
-            req.UserAgent="Laniakea/3.6.16";
+            req.UserAgent="Laniakea/3.6.17";
             req.Headers[HttpRequestHeader.Authorization]="Bearer "+token;
             req.Headers["anthropic-beta"]=BetaHeader;
             req.AllowAutoRedirect=false;

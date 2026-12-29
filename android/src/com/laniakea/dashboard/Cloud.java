@@ -142,9 +142,9 @@ final class Cloud {
         conn.setConnectTimeout(12000);
         conn.setReadTimeout(15000);
         conn.setRequestMethod(method);
-        conn.setRequestProperty("Accept", "application/vnd.github+json");
+        conn.setRequestProperty("Accept", url.startsWith(webBase) ? "application/json" : "application/vnd.github+json");
         conn.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
-        conn.setRequestProperty("User-Agent", "Laniakea-Android/3.6.16");
+        conn.setRequestProperty("User-Agent", "Laniakea-Android/3.6.17");
         if (bearer != null && !bearer.isEmpty())
             conn.setRequestProperty("Authorization", "Bearer " + bearer);
         if (ifNoneMatch != null && !ifNoneMatch.isEmpty())
@@ -184,27 +184,45 @@ final class Cloud {
         return new DeviceCode(dc, uc, uri, (int) Json.num(map, "interval", 5), (int) Json.num(map, "expires_in", 900));
     }
 
+    static final class DevicePoll {
+        final String token, error;
+        final boolean pending, slowDown;
+        DevicePoll(String token, boolean pending, boolean slowDown, String error) {
+            this.token = token == null ? "" : token;
+            this.pending = pending;
+            this.slowDown = slowDown;
+            this.error = error == null ? "" : error;
+        }
+    }
+
+    static DevicePoll pollDeviceOnce(Dashboard.Open open, String clientId, String deviceCode) throws IOException {
+        String form = "client_id=" + URLEncoder.encode(clientId.trim(), "UTF-8")
+            + "&device_code=" + URLEncoder.encode(deviceCode, "UTF-8")
+            + "&grant_type=" + URLEncoder.encode("urn:ietf:params:oauth:grant-type:device_code", "UTF-8");
+        RawReply r = send(open, "POST", webBase + "/login/oauth/access_token", null,
+            "application/x-www-form-urlencoded", form, null);
+        if (r.status != 200) throw new Dashboard.Error("GitHub 授权检查失败 (" + r.status + ")");
+        Map<String, Object> map = Json.object(r.body);
+        String tok = Json.str(map, "access_token");
+        if (validToken(tok)) return new DevicePoll(tok, false, false, "");
+        String err = Json.str(map, "error");
+        if ("authorization_pending".equals(err)) return new DevicePoll("", true, false, "");
+        if ("slow_down".equals(err)) return new DevicePoll("", true, true, "");
+        if ("access_denied".equals(err)) return new DevicePoll("", false, false, "已取消 GitHub 授权");
+        if ("expired_token".equals(err)) return new DevicePoll("", false, false, "授权码已过期，请重新点击一键登录");
+        return new DevicePoll("", false, false, "GitHub 登录失败：" + (err.isEmpty() ? "未知错误" : err));
+    }
+
     static String pollDeviceToken(Dashboard.Open open, String clientId, DeviceCode code) throws IOException {
         int delaySec = code.intervalSec;
         long deadline = System.currentTimeMillis() + code.expiresInSec * 1000L;
-        String form = "client_id=" + URLEncoder.encode(clientId.trim(), "UTF-8")
-            + "&device_code=" + URLEncoder.encode(code.deviceCode, "UTF-8")
-            + "&grant_type=" + URLEncoder.encode("urn:ietf:params:oauth:grant-type:device_code", "UTF-8");
         while (System.currentTimeMillis() < deadline) {
             try { Thread.sleep(delaySec * 1000L); }
             catch (InterruptedException e) { Thread.currentThread().interrupt(); throw new IOException("cancelled"); }
-            RawReply r = send(open, "POST", webBase + "/login/oauth/access_token", null,
-                "application/x-www-form-urlencoded", form, null);
-            if (r.status != 200) throw new Dashboard.Error("GitHub 授权检查失败");
-            Map<String, Object> map = Json.object(r.body);
-            String tok = Json.str(map, "access_token");
-            if (validToken(tok)) return tok;
-            String err = Json.str(map, "error");
-            if ("authorization_pending".equals(err)) continue;
-            if ("slow_down".equals(err)) { delaySec += 5; continue; }
-            if ("access_denied".equals(err)) throw new Dashboard.Error("已取消 GitHub 授权");
-            if ("expired_token".equals(err)) throw new Dashboard.Error("授权码已过期，请重新登录");
-            throw new Dashboard.Error("GitHub 登录失败：" + (err.isEmpty() ? "未知错误" : err));
+            DevicePoll p = pollDeviceOnce(open, clientId, code.deviceCode);
+            if (!p.token.isEmpty()) return p.token;
+            if (p.pending) { if (p.slowDown) delaySec += 5; continue; }
+            throw new Dashboard.Error(p.error);
         }
         throw new Dashboard.Error("授权超时，请重新登录");
     }
@@ -239,8 +257,19 @@ final class Cloud {
                 }
             }
         }
-        if (found.isEmpty())
-            throw new Dashboard.Error("未找到电脑端同步数据。请先在 Windows Laniakea 设置中登录同一 GitHub 账号。");
+        if (found.isEmpty()) {
+            long now = System.currentTimeMillis();
+            String init = "{\"v\":2,\"online\":false,\"busy\":false,\"updatedAt\":0,\"heartbeatAt\":" + now
+                + ",\"requested\":0,\"done\":0,\"result\":\"\",\"html\":\"\"}";
+            String createBody = "{\"description\":\"Laniakea Quota Sync\",\"public\":false,\"files\":{"
+                + Json.quote(GIST_FILE) + ":{\"content\":" + Json.quote(init) + "}}}";
+            RawReply created = send(open, "POST", apiBase + "/gists", token, "application/json", createBody, null);
+            if (created.status == 401 || created.status == 403)
+                throw new InvalidPairing("口令缺少创建 Gist 权限，请勾选 gist 后重试。");
+            if (created.status != 201 && created.status != 200)
+                throw new Dashboard.Error("初始化云端同步空间失败 (" + created.status + ")");
+            found = Json.str(Json.object(created.body), "id");
+        }
         return new Cloud(token, found, login);
     }
 

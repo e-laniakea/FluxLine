@@ -57,6 +57,17 @@ public final class ScanCodeTests {
             " " + LINK, LINK + "\n", LAN, "javascript:alert(1)"})
             check(!ScanCode.accepts(s), "unexpectedly accepted a non-pairing code");
         scan(qr(LINK), LINK);
+        // Simulate a small monitor QR sitting inside a bright/dark 1080x1080 camera frame (Pass 3 center crop).
+        byte[] smallQr = qr(LINK);
+        int qSide = (int) Math.sqrt(smallQr.length);
+        int frameW = 1080, frameH = 1080;
+        byte[] bigFrame = new byte[frameW * frameH];
+        Arrays.fill(bigFrame, (byte) 32);
+        int ox = (frameW - qSide) / 2, oy = (frameH - qSide) / 2;
+        for (int y = 0; y < qSide; y++)
+            for (int x = 0; x < qSide; x++)
+                bigFrame[(oy + y) * frameW + (ox + x)] = smallQr[y * qSide + x];
+        check(LINK.equals(decoder.read(ByteBuffer.wrap(bigFrame), frameW, frameH, frameW, 1)), "small monitor QR in 1080p frame failed");
         scan(qr(LAN), "");
         scan(qr("https://example.org/"), "");
         byte[] blank = new byte[100 * 100];
