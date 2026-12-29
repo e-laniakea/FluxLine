@@ -96,9 +96,9 @@ namespace Laniakea {
     internal sealed class GitHubGistMissingException : Exception {}
 
     internal static class GitHubTransport {
-        // Optional GitHub OAuth App Client ID (public, no secret needed; check "Enable Device Flow" on GitHub).
-        // Can also be provided via LANIAKEA_GITHUB_CLIENT_ID environment variable without rebuilding.
-        internal const string OAuthClientId="";
+        // Public GitHub OAuth App Client ID (Device Flow enabled, no client secret).
+        // Can be overridden via LANIAKEA_GITHUB_CLIENT_ID environment variable.
+        internal const string OAuthClientId="Ov23liGxDYJhtHkHdnl7";
         internal const string TokenCreateUrl="https://github.com/settings/tokens/new?scopes=gist&description=Laniakea-Sync";
         internal static string ApiBase="https://api.github.com";
         internal static string WebBase="https://github.com";

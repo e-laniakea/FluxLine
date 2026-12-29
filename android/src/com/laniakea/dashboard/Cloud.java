@@ -11,8 +11,8 @@ import java.util.regex.Pattern;
 
 /** GitHub Private Gist sync client (OAuth Device Flow + Gist Token + Quick-Link). */
 final class Cloud {
-    // Optional public GitHub OAuth App Client ID (check "Enable Device Flow" on GitHub; no secret needed).
-    static final String OAUTH_CLIENT_ID = "";
+    // Public GitHub OAuth App Client ID (Device Flow enabled, no client secret).
+    static final String OAUTH_CLIENT_ID = "Ov23liGxDYJhtHkHdnl7";
     static final String TOKEN_CREATE_URL = "https://github.com/settings/tokens/new?scopes=gist&description=Laniakea-Sync";
     static final String GIST_FILE = "laniakea-sync.json";
     static final long HEARTBEAT_ONLINE_MS = 10L * 60L * 1000L;

@@ -5,20 +5,16 @@ Laniakea `3.6.16` 通过你自己的 **GitHub 私有 Gist（`laniakea-sync.json`
 ## 第一步：电脑端开启同步
 
 1. 点击托盘菜单 **「手机同步」**（或「⚙ 设置 → 手机同步」）。
-2. 点击 **「打开 GitHub 生成同步口令（仅 Gist 权限）」**，在打开的 GitHub 页面底部点击 **Generate token**（只需勾选 `gist` 一项最小权限）。
-3. 将生成的口令粘贴回 Laniakea，点击 **「登录并开启同步」**。
-4. 电脑会自动在你的 GitHub 账号下创建名为 `laniakea-sync.json` 的 Secret Gist，并把凭据加密保存在本机 Windows DPAPI 中。
-
-> **可选：启用零口令「使用 GitHub 一键登录」（OAuth Device Flow）**  
-> 在 [GitHub OAuth Apps](https://github.com/settings/applications/new) 创建一个免费公开 OAuth App（勾选 **Enable Device Flow**，无需密钥），将获得的 `Client ID` 填入 `src/app/CloudTransport.cs` 的 `OAuthClientId`（或设置环境变量 `LANIAKEA_GITHUB_CLIENT_ID`）及 `android/src/com/laniakea/dashboard/Cloud.java` 的 `OAUTH_CLIENT_ID`，即可直接弹出 8 位授权码一键登录。
+2. 点击 **「使用 GitHub 一键登录」**：软件自动生成 8 位授权码并复制到剪贴板，同时打开 GitHub 官方授权页（仅申请 `gist` 最小权限），在网页点确认即可完成。
+3. 电脑会自动在你的 GitHub 账号下创建名为 `laniakea-sync.json` 的 Secret Gist，并把凭据加密保存在本机 Windows DPAPI 中。（也保留了直接粘贴最小权限 `gist` Token 的备选入口。）
 
 ## 第二步：手机端连接
 
 ### Android 客户端（APK）
-1. 下载安装 `Laniakea-3.6.16-Android.apk`（仅 111 KB，支持 Android 8.0+）。
+1. 下载安装 `Laniakea-3.6.16-Android.apk`（仅 ~115 KB，支持 Android 8.0+）。
 2. 选择任一方式连接：
-   - **直接登录**：粘贴同一 GitHub 同步口令（或点一键登录），应用会自动发现你的 `laniakea-sync.json` 并立即同步。
-   - **扫码秒连**：点击 **「扫电脑二维码快速连接」**，扫描电脑端「手机同步」页面中的二维码即可完成绑定。
+   - **一键登录（推荐）**：点击 **「使用 GitHub 一键登录」**，浏览器确认授权后自动发现你的 `laniakea-sync.json` 并立即同步。
+   - **扫码秒连 / 口令登录**：点击 **「扫电脑二维码快速连接」** 扫描电脑端二维码，或直接粘贴同步口令。
 3. 登录凭据存储在 Android Keystore 硬件加密区，支持 5G/Wi-Fi 随时查看并点击顶部 **「刷新」** 远程触发电脑采集。
 
 ### Apple / iPhone（Safari PWA，免装包免越狱）

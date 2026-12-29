@@ -1,13 +1,13 @@
 # Laniakea Android 3.6.16
 
-Android 8.0 及以上（API 26–35） · 应用标识 `com.laniakea.dashboard` · 仅 ~111 KB · **GitHub 私有 Gist 零部署同步**
+Android 8.0 及以上（API 26–35） · 应用标识 `com.laniakea.dashboard` · 仅 ~115 KB · **GitHub 一键登录（Device Flow）零部署同步**
 
 ## 使用方式
 
-1. 先在 Windows 版 Laniakea「手机同步」中登录你的 GitHub 账号开启同步。
+1. 先在 Windows 版 Laniakea「手机同步」中点击 **「使用 GitHub 一键登录」** 开启同步。
 2. 在手机上安装 `Laniakea-3.6.16-Android.apk`，选择任一方式连接：
-   - **账号同步**：粘贴同一 GitHub 同步口令（仅需 `gist` 权限；若已内置 OAuth Client ID 可一键授权），自动定位 `laniakea-sync.json`。
-   - **扫码秒连**：点击「扫电脑二维码快速连接」，扫描电脑端「手机同步」页面的二维码即可完成绑定。
+   - **一键登录（推荐）**：点击 **「使用 GitHub 一键登录」**，浏览器确认授权后自动定位 `laniakea-sync.json` 并同步。
+   - **扫码秒连 / 口令登录**：点击「扫电脑二维码快速连接」扫描电脑二维码，或粘贴 `gist` 同步口令。
 3. 电脑在线时点右上角「刷新」可向 GitHub Gist 写入刷新请求，电脑在 30 秒内自动执行采集并回传最新快照（60 秒节流）。电脑离线时保留最近一次快照与更新时间。
 
 ## 安全机制
