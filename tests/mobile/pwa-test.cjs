@@ -135,13 +135,13 @@ function findChrome() {
 }
 
 async function waitForWsUrl(port) {
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 120; i++) {
     try {
       const list = await fetch(`http://127.0.0.1:${port}/json/list`).then(r => r.json());
       const page = list.find(t => t.type === 'page' && t.webSocketDebuggerUrl);
       if (page) return page.webSocketDebuggerUrl;
     } catch {}
-    await new Promise(r => setTimeout(r, 150));
+    await new Promise(r => setTimeout(r, 250));
   }
   throw new Error('Chrome DevTools websocket did not appear');
 }
@@ -198,7 +198,8 @@ async function main() {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'laniakea-iphone-'));
   const dbgPort = 19222 + Math.floor(Math.random() * 500);
   const proc = cp.spawn(chrome, [
-    '--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
+    '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-extensions',
+    '--no-first-run', '--no-default-browser-check',
     `--remote-debugging-port=${dbgPort}`,
     `--user-data-dir=${profile}`,
     'about:blank'
