@@ -139,10 +139,10 @@ namespace Laniakea {
                     throw new Exception("Headless browser must respect pause and readiness");
             }
             preferences.Save(Sources.All,false);
-            preferences.SaveUi(strip:true,alerts:false,x:120.5,y:240.5);
+            preferences.SaveUi(strip:true,alerts:false,x:120.5,y:240.5,style:"ring");
             var uiRead=new Preferences(dir);
-            if(!uiRead.StripVisible||uiRead.AlertsEnabled||Math.Abs(uiRead.StripLeft-120.5)>0.2||Math.Abs(uiRead.StripTop-240.5)>0.2)
-                throw new Exception("Strip/alert preferences did not persist");
+            if(!uiRead.StripVisible||uiRead.AlertsEnabled||uiRead.UiStyle!="ring"||Math.Abs(uiRead.StripLeft-120.5)>0.2||Math.Abs(uiRead.StripTop-240.5)>0.2)
+                throw new Exception("Strip/alert/style preferences did not persist");
             if(Sources.All.Automatic(true,false,10,12,13,11,10,14)!=Sources.Grants||
                 Sources.All.Automatic(true,false,10,12,13,11,11,14)!=Sources.None||
                 Sources.All.Automatic(false,false,10,12,13,11,10,14)!=Sources.None)

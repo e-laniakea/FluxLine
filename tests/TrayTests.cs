@@ -132,7 +132,7 @@ namespace Laniakea {
                         byte[] bg=new byte[4];
                         output.CopyPixels(new Int32Rect(20,180,1,1),bg,4,0);
                         bool light=name=="tray-light";
-                        byte r=light?(byte)0xF5:(byte)0x18,g=light?(byte)0xF5:(byte)0x18,b=light?(byte)0xF7:(byte)0x1B;
+                        byte r=light?(byte)0xF5:(byte)0x16,g=light?(byte)0xF6:(byte)0x18,b=light?(byte)0xF8:(byte)0x1F;
                         if(bg[2]!=r||bg[1]!=g||bg[0]!=b||bg[3]!=255)
                             throw new Exception($"Theme mismatch on {name}: got #{bg[2]:X2}{bg[1]:X2}{bg[0]:X2}");
                     }
@@ -145,8 +145,14 @@ namespace Laniakea {
                 p.SetTheme(true,false);p.Navigate(0);capture("tray-restored");
                 p.SetTheme(false,true);capture("tray-contrast");p.SetTheme(true,false);
 
-                p.SelectTab("overview");capture("overview");
+                p.SelectTab("overview");
+                p.SetStyle("bento");capture("overview");
                 p.SetTheme(false,false);capture("overview-light");p.SetTheme(true,false);
+                p.SetStyle("control");capture("overview-control");
+                p.SetTheme(false,false);capture("overview-control-light");p.SetTheme(true,false);
+                p.SetStyle("ring");capture("overview-ring");
+                p.SetTheme(false,false);capture("overview-ring-light");p.SetTheme(true,false);
+                p.SetStyle("bento");
                 p.SelectTab("claude");capture("claude");
                 p.SetTheme(false,false);capture("claude-light");p.SetTheme(true,false);
 

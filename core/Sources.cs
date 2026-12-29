@@ -35,8 +35,10 @@ namespace Laniakea {
     internal sealed class Preferences {
         readonly string path;
         internal const int DefaultMinutes=360;
+        internal const string DefaultStyle="bento";
         internal static bool ValidInterval(object value)=>value is int minutes&&minutes>=5&&minutes<=1440;
         internal static bool ValidCoord(double value)=>!double.IsNaN(value)&&!double.IsInfinity(value)&&value>=-32768&&value<=32768;
+        internal static bool ValidStyle(string value)=>value=="control"||value=="ring"||value=="bento";
         internal int IntervalMinutes {get;private set;}=DefaultMinutes;
         internal long WebInterval=>IntervalMinutes*60000L;
         internal Sources Enabled {get;private set;}
@@ -44,6 +46,7 @@ namespace Laniakea {
         internal bool Paused {get;private set;}
         internal bool StripVisible {get;private set;}
         internal bool AlertsEnabled {get;private set;}=true;
+        internal string UiStyle {get;private set;}=DefaultStyle;
         internal double StripLeft {get;private set;}=double.NaN;
         internal double StripTop {get;private set;}=double.NaN;
 
@@ -62,6 +65,7 @@ namespace Laniakea {
                 }
                 if(d.TryGetValue("strip",out var strip)&&strip is bool sv)StripVisible=sv;
                 if(d.TryGetValue("alerts",out var alerts)&&alerts is bool av)AlertsEnabled=av;
+                if(d.TryGetValue("uiStyle",out var st)&&st is string sv2&&ValidStyle(sv2))UiStyle=sv2;
                 if(d.TryGetValue("stripX",out _)&&d.TryGetValue("stripY",out _)){
                     double x=J.Num(d,"stripX",double.NaN),y=J.Num(d,"stripY",double.NaN);
                     if(ValidCoord(x)&&ValidCoord(y)){StripLeft=x;StripTop=y;}
@@ -72,7 +76,7 @@ namespace Laniakea {
         D Build(Sources enabled,bool paused,int minutes){
             var d=new D{
                 ["version"]=1,["sources"]=(int)enabled,["paused"]=paused,["intervalMinutes"]=minutes,
-                ["strip"]=StripVisible,["alerts"]=AlertsEnabled
+                ["strip"]=StripVisible,["alerts"]=AlertsEnabled,["uiStyle"]=UiStyle
             };
             if(ValidCoord(StripLeft)&&ValidCoord(StripTop)){
                 d["stripX"]=Math.Round(StripLeft,1);
@@ -88,9 +92,10 @@ namespace Laniakea {
             IntervalMinutes=minutes;
             Enabled=enabled;Paused=paused;Configured=true;
         }
-        internal void SaveUi(bool? strip=null,bool? alerts=null,double? x=null,double? y=null){
+        internal void SaveUi(bool? strip=null,bool? alerts=null,double? x=null,double? y=null,string style=null){
             if(strip.HasValue)StripVisible=strip.Value;
             if(alerts.HasValue)AlertsEnabled=alerts.Value;
+            if(!string.IsNullOrEmpty(style)&&ValidStyle(style))UiStyle=style;
             if(x.HasValue&&y.HasValue&&ValidCoord(x.Value)&&ValidCoord(y.Value)){
                 StripLeft=x.Value;StripTop=y.Value;
             }
@@ -103,7 +108,7 @@ namespace Laniakea {
         internal void Reset(){
             IntervalMinutes=DefaultMinutes;
             Enabled=Sources.None;Paused=false;Configured=false;
-            StripVisible=false;AlertsEnabled=true;StripLeft=double.NaN;StripTop=double.NaN;
+            StripVisible=false;AlertsEnabled=true;UiStyle=DefaultStyle;StripLeft=double.NaN;StripTop=double.NaN;
             if(File.Exists(path))File.Delete(path);
         }
     }

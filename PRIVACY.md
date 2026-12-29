@@ -1,4 +1,4 @@
-# Laniakea 3.6.14 · 本机数据与隐私说明
+# Laniakea 3.6.15 · 本机数据与隐私说明
 
 Laniakea 为纯本地工具（配合自部署的个人 Cloudflare Worker 可选开启手机同步）。所有账号凭据由官网桌面客户端、Claude Code 本机凭证或你本机的专用 Chrome 资料自行保管，程序不收集、不上报任何账号密码、Cookie、聊天记录或原始网页到作者服务器。
 

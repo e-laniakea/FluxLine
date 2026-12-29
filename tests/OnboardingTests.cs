@@ -63,7 +63,13 @@ namespace Laniakea {
                         var batch=pages.Concat(new[]{"grants"}).ToArray();
                         Assert(fake.Starts==2&&fake.Closes==2&&fake.Claudes==1&&fake.Requests.SequenceEqual(batch),"Wrong fast automatic batch sequence");
                         Click("切换到总览");
-                        Assert(panel.IsOverview&&Has("多平台总览")&&Has("Claude")&&Has("Google")&&Has("ChatGPT"),"Overview tab must show all enabled platforms");
+                        Assert(panel.IsOverview&&Has("Claude")&&Has("Google")&&Has("ChatGPT"),"Overview tab must show all enabled platforms");
+                        Click("切换界面风格");
+                        Assert(panel.UiStyle=="control"&&new Preferences(root).UiStyle=="control"&&Has("配额总览"),"Style switch A failed");
+                        Click("切换界面风格");
+                        Assert(panel.UiStyle=="ring"&&new Preferences(root).UiStyle=="ring"&&Has("实时仪盘"),"Style switch B failed");
+                        Click("切换界面风格");
+                        Assert(panel.UiStyle=="bento"&&new Preferences(root).UiStyle=="bento","Style switch C failed");
                         Click("查看 Claude 详情");
                         Assert(panel.IsClaude&&Has("Claude Code 额度")&&Has("Max 20x")&&Has("36%")&&Has("78%"),"Claude tab failed to render");
                         Click("切换到 Google");
@@ -93,6 +99,7 @@ namespace Laniakea {
                         Assert(!new Preferences(root).Paused&&Has("更新于")&&Has("下次 "),"Manual resume from pause failed");
 
                         await Measure(panel,show,tray);
+                        if(!panel.IsVisible){show.Set();tray.Tick();}
                         await IndependentTests.Verify(root,tray,panel,fake,pages,Has);
 
                         // Simulate real background I/O (ThreadPool continuation) with Google + Grants contending on browserLock.

@@ -43,29 +43,29 @@ namespace Laniakea {
         }
         long NextChatDue(D d)=>ChatDue>0?ChatDue:J.Num(d,"at")>0?ChatUsage.Next(d,data.Now):0;
 
-        FrameworkElement CodexWindowCardRow(string label,D row,bool stale,PanelTone normal){
+        FrameworkElement CodexWindowCardRow(string label,D row,bool stale,PanelTone normal=BarCalm){
             bool expired=row!=null&&ChatUsage.Expired(row,data.Now);
             bool valid=row!=null&&!expired;
             double used=valid?J.Num(row,"used"):0;
             double left=valid?Math.Max(0,100-used):-1;
-            var color=HealthTone(left,stale,normal);
-            var stack=new StackPanel{Margin=M(14,10,14,10)};
-            var top=Row(22,-1,0);
-            Put(top,Txt(label,13,Ink,true));
-            string rightText=valid?(stale?"~":"")+Snapshot.Num(Math.Round(left,2))+"%":expired?"已到期":ChatBusy?"查询中":"—";
-            Put(top,Txt(rightText,15,valid?color:expired?Amber:Dim,true),1,true);
-            stack.Children.Add(top);
             double reset=row!=null?J.Num(row,"resetAt"):0;
             int mins=row!=null?J.Int(row,"minutes"):0;
             double pace=valid&&!stale?QuotaAlerts.PaceMark(reset,mins,data.Now):-1;
             string pHint=valid&&!stale?QuotaAlerts.PaceHint(left,reset,mins,data.Now):"";
-            var track=BarTrack(valid?left:-1,color,5,pace);track.Margin=M(0,pace>0?4:6,0,pace>0?3:5);
+            var color=HealthTone(left,stale,normal,IsFastPace(pHint));
+            var stack=new StackPanel{Margin=M(14,10,14,10)};
+            var top=Row(22,-1,0);
+            Put(top,Txt(label,13,Ink,true));
+            string rightText=valid?(stale?"~":"")+Snapshot.Num(Math.Round(left,2))+"%":expired?"已到期":ChatBusy?"查询中":"—";
+            Put(top,Txt(rightText,15,valid?(color==BarCalm?Ink:color):expired?Amber:Dim,true),1,true);
+            stack.Children.Add(top);
+            var track=BarTrack(valid?left:-1,color,5.5,pace);track.Margin=M(0,pace>0?4:6,0,pace>0?3:5);
             stack.Children.Add(track);
             string subLeft=valid?"已用 "+Snapshot.Num(Math.Round(used,2))+"%"+(pHint!=""?" · "+pHint:""):expired?"已过重置时间，等待更新":ChatBusy?"正在读取额度":"暂无读数";
             string subRight=valid&&reset>0?RelativeReset(reset,data.Now):"";
             var sub=Row(18,-1,0);
-            Put(sub,Txt(subLeft,11,pHint.Contains("偏快")?Amber:Dim));
-            if(subRight!="")Put(sub,Txt(subRight,11,Dim),1,true);
+            Put(sub,Txt(subLeft,11.5,IsFastPace(pHint)?Amber:Dim));
+            if(subRight!="")Put(sub,Txt(subRight,11.5,Dim),1,true);
             if(reset>0)stack.ToolTip="重置时间  "+Snapshot.Local(reset,"MM/dd HH:mm")+(pHint!=""?"\n节奏  "+pHint:"");
             stack.Children.Add(sub);
             return stack;
@@ -108,10 +108,10 @@ namespace Laniakea {
                     return;
                 }
                 var card=CardGroup(
-                    CodexWindowCardRow(shortLabel,shortWin,IsStale(d),Mid),
-                    CodexWindowCardRow("每周剩余",weekWin,IsStale(d),Good));
+                    CodexWindowCardRow(shortLabel,shortWin,IsStale(d),BarCalm),
+                    CodexWindowCardRow("每周剩余",weekWin,IsStale(d),BarCalm));
                 var content=card.Child;card.Child=null;
-                var btn=Button(content,"查看额度详情",()=>Navigate(11),Card,new CornerRadius(10));
+                var btn=Button(content,"查看额度详情",()=>Navigate(11),Card,new CornerRadius(14));
                 btn.BorderBrush=B(CardBorder);btn.BorderThickness=new Thickness(1);
                 btn.ToolTip="查看全部额度周期与 Token 用量统计";
                 body.Children.Add(btn);

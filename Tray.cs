@@ -59,6 +59,7 @@ namespace Laniakea {
             window.ToggleStrip=SetStripVisible;
             window.AlertsEnabled=()=>settings.AlertsEnabled;
             window.ToggleAlerts=SetAlertsEnabled;
+            window.ChangeStyle=SetUiStyle;
             window.Closing+=(s,e)=>{if(!quitting){e.Cancel=true;window.Hide();}};
 
             strip.OpenBoard=tab=>OpenDashboard(tab);
@@ -93,6 +94,8 @@ namespace Laniakea {
                 if(!settings.Paused)PauseWeb();
             }
             window.EnabledSources=Enabled;
+            window.SetStyle(settings.UiStyle);
+            strip.SetStyle(settings.UiStyle);
             string savedTab=J.Str(store.Snapshot(),"activeTab");
             string initialTab=chatFirst?"chatgpt":
                 savedTab!=""?savedTab:
@@ -119,6 +122,11 @@ namespace Laniakea {
         void SetAlertsEnabled(bool on){
             if(quitting)return;
             try{settings.SaveUi(alerts:on);}catch{}
+        }
+        void SetUiStyle(string style){
+            if(quitting)return;
+            try{settings.SaveUi(style:style);}catch{}
+            strip.SetStyle(settings.UiStyle);
         }
         void ShowStrip(){
             if(quitting)return;
@@ -290,6 +298,8 @@ namespace Laniakea {
                 store.Clear();await store.FlushAsync();
                 failed|=store.SaveFailed;
                 window.EnabledSources=Sources.None;
+                window.SetStyle(settings.UiStyle);
+                strip.SetStyle(settings.UiStyle);
                 notice=progress=chatNotice=grantNotice=details=cliNotice=claudeNotice="";
                 window.OpenSetup(services.Detect(),true,false);
                 window.SetupMessage(failed?"部分清理失败，请按说明核对本机文件。":"本版已重置，未更改账号登录。",failed);

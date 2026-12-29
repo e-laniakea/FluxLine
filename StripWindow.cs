@@ -11,6 +11,7 @@ using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using Forms=System.Windows.Forms;
+using D=System.Collections.Generic.Dictionary<string,object>;
 
 namespace Laniakea {
     // Draggable always-on-top compact floating pill (Option D).
@@ -55,10 +56,11 @@ namespace Laniakea {
             AllowsTransparency=true;
             Background=Brushes.Transparent;
             SizeToContent=SizeToContent.WidthAndHeight;
-            FontFamily=new FontFamily("Segoe UI, Microsoft YaHei UI, Microsoft YaHei");
+            FontFamily=new FontFamily("Segoe UI Variable, Segoe UI, Microsoft YaHei UI, Microsoft YaHei");
             UseLayoutRounding=true;
             SnapsToDevicePixels=true;
-            TextOptions.SetTextFormattingMode(this,TextFormattingMode.Display);
+            TextOptions.SetTextFormattingMode(this,TextFormattingMode.Ideal);
+            TextOptions.SetTextRenderingMode(this,TextRenderingMode.ClearType);
 
             pill.Child=row;
             pill.Effect=new DropShadowEffect{BlurRadius=12,Opacity=0.35,ShadowDepth=2,Color=Colors.Black};
@@ -88,29 +90,41 @@ namespace Laniakea {
                 if(!brushes.TryGetValue(k,out var b)||b.IsFrozen)brushes[k]=new SolidColorBrush(c);
                 else if(b.Color!=c)b.Color=c;
             }
-            Set("bg",     0x18181B,0xFFFFFF,paper,244);
-            Set("border", 0x2F2F37,0xD4D4D8,ink);
-            Set("hover",  0x2C2C34,0xEFEFF4,paper);
-            Set("div",    0x33333C,0xE4E4E7,ink);
-            Set("ink",    0xF4F4F5,0x18181B,ink);
-            Set("sub",    0xA1A1AA,0x52525B,ink);
-            Set("dim",    0x71717A,0x8E8E98,ink);
-            Set("good",   0x34D399,0x059669,ink);
-            Set("mid",    0x38BDF8,0x0284C7,ink);
+            Set("bg",     0x16181F,0xFFFFFF,paper,244);
+            Set("border", 0x333846,0xD4D8E2,ink);
+            Set("hover",  0x282D38,0xECEFF5,paper);
+            Set("div",    0x2E3340,0xE2E5EE,ink);
+            Set("ink",    0xF4F6FA,0x14161B,ink);
+            Set("sub",    0x9CA3B2,0x525866,ink);
+            Set("dim",    0x6E7687,0x7A8291,ink);
+            Set("good",   0xE5E7EB,0x181B22,ink);
+            Set("mid",    0xE5E7EB,0x181B22,ink);
             Set("amber",  0xFBBF24,0xD97706,ink);
             Set("danger", 0xF87171,0xDC2626,ink);
-            Set("claude", 0xF08A68,0xD97757,ink);
+            Set("claude", 0xE5E7EB,0x181B22,ink);
 
             pill.Background=B("bg");
             pill.BorderBrush=B("border");
         }
+        internal void SetStyle(string style){
+            pill.CornerRadius=new CornerRadius(style=="bento"?12:16);
+        }
 
-        string HealthKey(double ratio,bool stale,string normal){
+        string HealthKey(double ratio,bool stale,bool fast){
             if(stale)return "amber";
             if(ratio<0)return "dim";
             if(ratio<10)return "danger";
-            if(ratio<25)return "amber";
-            return normal;
+            if(ratio<25||fast)return "amber";
+            return "ink";
+        }
+        static bool FastWindow(D raw,long now,bool isClaude){
+            var wins=isClaude?ClaudeClient.Windows(raw):ChatUsage.Windows(raw);
+            foreach(var w in wins){
+                if(isClaude?ClaudeClient.Expired(w,now):ChatUsage.Expired(w,now))continue;
+                string hint=QuotaAlerts.PaceHint(100-J.Num(w,"used"),J.Num(w,"resetAt"),J.Int(w,"minutes"),now);
+                if(hint.Contains("偏快")||hint.Contains("耗尽"))return true;
+            }
+            return false;
         }
 
         UIElement Grip(){
@@ -125,7 +139,10 @@ namespace Laniakea {
 
         UIElement Chip(string code,string value,string toneKey,string tabId,string tooltip){
             var sp=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
-            var lbl=new TextBlock{Text=code,FontSize=10.5,FontWeight=FontWeights.SemiBold,Foreground=B("sub"),
+            if(toneKey=="amber"||toneKey=="danger"){
+                sp.Children.Add(new Ellipse{Width=6,Height=6,Fill=B(toneKey),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,5,0)});
+            }
+            var lbl=new TextBlock{Text=code,FontSize=11,FontWeight=FontWeights.SemiBold,Foreground=B(toneKey=="amber"||toneKey=="danger"?toneKey:"sub"),
                 VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,4,0)};
             var val=new TextBlock{Text=value,FontSize=12.5,FontWeight=FontWeights.SemiBold,Foreground=B(toneKey),
                 VerticalAlignment=VerticalAlignment.Center};
@@ -167,26 +184,28 @@ namespace Laniakea {
             if(enabled.Any(Sources.Claude)){
                 bool st=false;
                 double v=snap!=null?snap.ClaudeRemaining(enabled,out st):-1;
+                bool fast=snap!=null&&!st&&FastWindow(J.Obj(snap.Raw,"claude"),snap.Now,true);
                 string txt=v>=0?(st?"~":"")+Snapshot.Num(Math.Round(v,0))+"%":"—";
-                items.Add(Chip("CL",txt,HealthKey(v,st,"claude"),"claude","Claude 剩余 "+txt+" · 点击打开"));
+                items.Add(Chip("CL",txt,HealthKey(v,st,fast),"claude","Claude 剩余 "+txt+" · 点击打开"));
             }
             if(enabled.Any(Sources.ChatTab)){
                 if(enabled.Any(Sources.Codex)){
                     bool st=false;
                     double v=snap!=null?snap.ChatRemaining(enabled,out st):-1;
+                    bool fast=snap!=null&&!st&&FastWindow(J.Obj(snap.Raw,"chatgpt"),snap.Now,false);
                     string txt=v>=0?(st?"~":"")+Snapshot.Num(Math.Round(v,0))+"%":"—";
-                    items.Add(Chip("CO",txt,HealthKey(v,st,"good"),"chatgpt","Codex 剩余 "+txt+" · 点击打开"));
+                    items.Add(Chip("CO",txt,HealthKey(v,st,fast),"chatgpt","Codex 剩余 "+txt+" · 点击打开"));
                 }else{
                     var g=snap!=null?new GrantUsage(J.Obj(snap.Raw,"grants"),snap.Now):null;
                     string txt=g!=null&&g.HasValue?GrantUsage.Money(g.Left):"—";
-                    items.Add(Chip("API",txt,g!=null&&g.HasValue?"good":"dim","chatgpt","API 赠金 "+txt));
+                    items.Add(Chip("API",txt,g!=null&&g.HasValue?"ink":"dim","chatgpt","API 赠金 "+txt));
                 }
             }
             if(enabled.Any(Sources.GoogleTab)){
                 bool st=false;
                 double v=snap!=null?snap.GoogleRemaining(enabled,out st):-1;
                 string txt=v>=0?(st?"~":"")+Snapshot.Num(Math.Round(v,0))+"%":"—";
-                items.Add(Chip("GE",txt,HealthKey(v,st,"mid"),"google","Google 剩余 "+txt+" · 点击打开"));
+                items.Add(Chip("GE",txt,HealthKey(v,st,false),"google","Google 剩余 "+txt+" · 点击打开"));
             }
 
             if(items.Count==0){

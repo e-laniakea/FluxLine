@@ -33,26 +33,26 @@ namespace Laniakea {
             double left=expired?-1:Math.Max(0,100-used);
             double reset=J.Num(row,"resetAt");
             int mins=J.Int(row,"minutes");
-            PanelTone color=HealthTone(left,stale,ClaudeTone);
             double pace=!expired&&!stale?QuotaAlerts.PaceMark(reset,mins,data.Now):-1;
             string pHint=!expired&&!stale?QuotaAlerts.PaceHint(left,reset,mins,data.Now):"";
+            PanelTone color=HealthTone(left,stale,BarCalm,IsFastPace(pHint));
 
             var stack=new StackPanel{Margin=M(14,10,14,10)};
             var top=Row(22,-1,0);
             Put(top,Txt(title,13,Ink,true));
             string rightText=!expired?(stale?"~":"")+Snapshot.Num(Math.Round(left,2))+"%":"已到期";
-            Put(top,Txt(rightText,15,!expired?color:Amber,true),1,true);
+            Put(top,Txt(rightText,15,!expired?(color==BarCalm?Ink:color):Amber,true),1,true);
             stack.Children.Add(top);
 
-            var track=BarTrack(!expired?left:-1,color,5,pace);
+            var track=BarTrack(!expired?left:-1,color,5.5,pace);
             track.Margin=M(0,pace>0?4:6,0,pace>0?3:5);
             stack.Children.Add(track);
 
             string subLeft=!expired?"已用 "+Snapshot.Num(Math.Round(used,2))+"%"+(pHint!=""?" · "+pHint:""):"已过重置时间，等待更新";
             string subRight=!expired&&reset>0?RelativeReset(reset,data.Now):"";
             var sub=Row(18,-1,0);
-            Put(sub,Txt(subLeft,11,pHint.Contains("偏快")?Amber:Dim));
-            if(subRight!="")Put(sub,Txt(subRight,11,Dim),1,true);
+            Put(sub,Txt(subLeft,11.5,IsFastPace(pHint)?Amber:Dim));
+            if(subRight!="")Put(sub,Txt(subRight,11.5,Dim),1,true);
             if(reset>0)stack.ToolTip="重置时间  "+Snapshot.Local(reset,"MM/dd HH:mm")+(pHint!=""?"\n节奏  "+pHint:"");
             stack.Children.Add(sub);
             return stack;

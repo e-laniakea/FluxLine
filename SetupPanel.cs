@@ -108,9 +108,9 @@ namespace Laniakea {
             setupHeight=0;
             if(Configuring){
                 surfaceBody.Measure(new Size(Width-44,double.PositiveInfinity));
-                setupHeight=Math.Min(650,Math.Max(220,Math.Ceiling(surfaceBody.DesiredSize.Height)+header.Height+footer.Height+22));
+                setupHeight=Math.Min(680,Math.Max(220,Math.Ceiling(surfaceBody.DesiredSize.Height)+header.Height+footer.Height+24));
                 Height=setupHeight;
-                scroll.VerticalScrollBarVisibility=setupHeight>=650?ScrollBarVisibility.Auto:ScrollBarVisibility.Hidden;
+                scroll.VerticalScrollBarVisibility=setupHeight>=680?ScrollBarVisibility.Auto:ScrollBarVisibility.Hidden;
             }
             if(IsVisible)Place(false);
         }
@@ -223,11 +223,32 @@ namespace Laniakea {
                 var warnCard=CardGroup(warnRow);warnCard.Margin=M(0,6,0,0);body.Children.Add(warnCard);
             }
 
-            GroupTitle("自动刷新",5);
+            GroupTitle("自动刷新与风格",5);
+            var styleRow=Row(34,0,-1);styleRow.Margin=M(14,0,10,0);
+            Put(styleRow,Txt("界面风格",12.5,Ink,true));
+            var stylePills=new Border{Background=B(ControlBg),CornerRadius=new CornerRadius(8),Padding=new Thickness(2),
+                HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
+            var styleSeg=Row(24,0,0,0);
+            var styles=new[]{new{Id="control",L="控制中心"},new{Id="ring",L="精密星环"},new{Id="bento",L="焦点看板"}};
+            for(int i=0;i<styles.Length;i++){
+                var st=styles[i];
+                bool active=uiStyle==st.Id;
+                var lbl=Txt(st.L,11.5,active?Ink:Sub,active);lbl.Margin=M(7,0,7,0);lbl.HorizontalAlignment=HorizontalAlignment.Center;
+                var b=Button(lbl,"界面风格 "+st.L,()=>{
+                    if(uiStyle!=st.Id){
+                        SetStyle(st.Id,true);
+                        SetupMessage("已切换为 "+st.L);
+                    }
+                },active?(PanelTone?)SegmentActive:null,new CornerRadius(6));
+                b.Height=22;
+                Put(styleSeg,b,i);
+            }
+            stylePills.Child=styleSeg;Put(styleRow,stylePills,1,true);
+
             var freqRow=Row(34,0,-1);freqRow.Margin=M(14,0,10,0);
             string customLabel=Array.IndexOf(new[]{30,60,180,360,720},refreshMinutes)<0?" ("+refreshMinutes+"m)":"";
             Put(freqRow,Txt("刷新间隔"+customLabel,12.5,Ink,true));
-            var pills=new Border{Background=B(ControlBg),CornerRadius=new CornerRadius(7),Padding=new Thickness(2),
+            var pills=new Border{Background=B(ControlBg),CornerRadius=new CornerRadius(8),Padding=new Thickness(2),
                 HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
             var seg=Row(24,0,0,0,0,0);
             var options=new[]{new{M=30,L="30m"},new{M=60,L="1h"},new{M=180,L="3h"},new{M=360,L="6h"},new{M=720,L="12h"}};
@@ -237,12 +258,12 @@ namespace Laniakea {
                 var lbl=Txt(opt.L,11.5,active?Ink:Sub,active);lbl.Margin=M(6,0,6,0);lbl.HorizontalAlignment=HorizontalAlignment.Center;
                 var b=Button(lbl,"刷新间隔 "+opt.M+" 分钟",()=>{
                     if(refreshMinutes!=opt.M)SaveChoice?.Invoke(EnabledSources,opt.M);
-                },active?(PanelTone?)SegmentActive:null,new CornerRadius(5));
+                },active?(PanelTone?)SegmentActive:null,new CornerRadius(6));
                 b.Height=22;
                 Put(seg,b,i);
             }
             pills.Child=seg;Put(freqRow,pills,1,true);
-            body.Children.Add(CardGroup(freqRow));
+            body.Children.Add(CardGroup(styleRow,freqRow));
 
             GroupTitle("账号与常规",5);
             var items=new List<UIElement>();

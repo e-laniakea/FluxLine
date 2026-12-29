@@ -6,8 +6,8 @@ using App=System.Windows.Application;
 [assembly:AssemblyTitle("Laniakea")]
 [assembly:AssemblyProduct("Laniakea")]
 [assembly:AssemblyDescription("额度看板")]
-[assembly:AssemblyVersion("3.6.14.0")]
-[assembly:AssemblyFileVersion("3.6.14.0")]
+[assembly:AssemblyVersion("3.6.15.0")]
+[assembly:AssemblyFileVersion("3.6.15.0")]
 
 namespace Laniakea {
     internal static class Program {

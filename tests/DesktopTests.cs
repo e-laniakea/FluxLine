@@ -117,7 +117,10 @@ namespace Laniakea {
             if(Tree(popup).OfType<TextBlock>().Any(t=>t.Text=="退出"||t.Text=="开机启动"))
                 throw new Exception("Low-frequency footer controls leaked onto dashboard");
             CheckDashboard();
-            click("切换到总览");CheckDashboard();contains("多平台总览");
+            click("切换到总览");CheckDashboard();
+            click("切换界面风格");CheckDashboard();contains("配额总览");
+            click("切换界面风格");CheckDashboard();contains("实时仪盘");
+            click("切换界面风格");CheckDashboard();
             click("查看 Claude 详情");CheckDashboard();contains("Claude Code 额度");contains("36%");contains("78%");
             click("切换到 ChatGPT");contains("Codex 额度");contains("70%");contains("80%");
             contains("2 个启用 · 3 个暂停");contains("API 赠金");contains("$35.21");

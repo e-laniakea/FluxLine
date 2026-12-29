@@ -32,15 +32,11 @@ namespace Laniakea {
         }
         void Draw(bool resetScroll=false){
             if(data==null||Configuring)return;
-            string layout=activeTab+":"+page+":"+EnabledSources;
+            string layout=activeTab+":"+uiStyle+":"+page+":"+EnabledSources;
             bool changed=layoutKey!=layout||resetScroll;
             var focused=changed?null:Keyboard.FocusedElement as UIElement;
             string focus=focused!=null&&focused.IsDescendantOf(this)?AutomationProperties.GetName(focused):"";
-            string miniKey=
-                Math.Round(data.GoogleRemaining(EnabledSources,out _),0)+","+
-                Math.Round(data.ChatRemaining(EnabledSources,out _),0)+","+
-                Math.Round(data.ClaudeRemaining(EnabledSources,out _),0);
-            string key=layout+":"+miniKey+":"+(
+            string key=layout+":"+(
                 activeTab=="overview"?AnyBusy.ToString():
                 activeTab=="claude"?ClaudeBusy+":"+ClaudeDue+":"+ClaudeNotice:
                 activeTab=="chatgpt"?ChatUsage.Badge(ChatData)+ChatHint+ChatBusy+GrantBusy:
