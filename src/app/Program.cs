@@ -6,8 +6,8 @@ using App=System.Windows.Application;
 [assembly:AssemblyTitle("Laniakea")]
 [assembly:AssemblyProduct("Laniakea")]
 [assembly:AssemblyDescription("额度看板")]
-[assembly:AssemblyVersion("3.6.17.0")]
-[assembly:AssemblyFileVersion("3.6.17.0")]
+[assembly:AssemblyVersion("3.6.18.0")]
+[assembly:AssemblyFileVersion("3.6.18.0")]
 
 namespace Laniakea {
     internal static class Program {
@@ -15,6 +15,7 @@ namespace Laniakea {
             using(var s=typeof(Program).Assembly.GetManifestResourceStream(name))return s!=null&&s.Length>0;
         }
         [STAThread] static void Main(string[] args) {
+            GitHubTransport.EnsureTls();
             if(args.Length==1&&args[0]=="--self-check"){
                 try{
                     using(var icon=Tray.LoadIcon(32)){

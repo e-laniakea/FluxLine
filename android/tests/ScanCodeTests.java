@@ -68,6 +68,34 @@ public final class ScanCodeTests {
             for (int x = 0; x < qSide; x++)
                 bigFrame[(oy + y) * frameW + (ox + x)] = smallQr[y * qSide + x];
         check(LINK.equals(decoder.read(ByteBuffer.wrap(bigFrame), frameW, frameH, frameW, 1)), "small monitor QR in 1080p frame failed");
+
+        // Simulate LCD subpixel Moire checkerboard interference on a glowing monitor (Pass 2 anti-Moire 2x2 box average).
+        byte[] moireFrame = new byte[frameW * frameH];
+        Arrays.fill(moireFrame, (byte) 40);
+        int mScale = 2;
+        int mSide = qSide * mScale;
+        int mox = (frameW - mSide) / 2, moy = (frameH - mSide) / 2;
+        for (int y = 0; y < mSide; y++) {
+            for (int x = 0; x < mSide; x++) {
+                int baseVal = smallQr[(y / mScale) * qSide + (x / mScale)] & 255;
+                int wave = ((x ^ y) & 1) == 0 ? 48 : -48;
+                int v = Math.max(0, Math.min(255, baseVal + wave));
+                moireFrame[(moy + y) * frameW + (mox + x)] = (byte) v;
+            }
+        }
+        check(LINK.equals(decoder.read(ByteBuffer.wrap(moireFrame), frameW, frameH, frameW, 1)), "Moire interference monitor QR failed");
+
+        // Simulate washed-out / overexposed bright monitor QR (low contrast [190..236] in center) -> Pass 4 auto-levels stretch.
+        byte[] glareFrame = new byte[frameW * frameH];
+        Arrays.fill(glareFrame, (byte) 215);
+        for (int y = 0; y < qSide; y++) {
+            for (int x = 0; x < qSide; x++) {
+                int p = smallQr[y * qSide + x] & 255;
+                glareFrame[(oy + y) * frameW + (ox + x)] = (byte) (p < 128 ? 190 : 236);
+            }
+        }
+        check(LINK.equals(decoder.read(ByteBuffer.wrap(glareFrame), frameW, frameH, frameW, 1)), "low-contrast overexposed glare QR failed");
+
         scan(qr(LAN), "");
         scan(qr("https://example.org/"), "");
         byte[] blank = new byte[100 * 100];
@@ -76,15 +104,17 @@ public final class ScanCodeTests {
         check(decoder.read(ByteBuffer.wrap(blank), 100, 101, 100, 1) == null, "short buffer");
         check(decoder.read(ByteBuffer.wrap(blank), 100, 100, 100, 2) == null, "wrong plane");
         check(decoder.read(ByteBuffer.wrap(blank), 100, 100, 98, 1) == null, "bad stride");
-        System.out.println("OK  Camera QR rotation, padded planes, GitHub quick-link validation and malformed input");
+        System.out.println("OK  Camera QR rotation, Moire anti-aliasing, glare contrast stretch, padded planes and validation");
         if (args.length > 0) {
             Path folder = Paths.get(args[0]);
-            Path qrFile = folder.resolve("sample.qr");
-            Path linkFile = folder.resolve("sample.link");
-            if (Files.exists(qrFile) && Files.exists(linkFile)) {
-                String expected = new String(Files.readAllBytes(linkFile), StandardCharsets.UTF_8).trim();
-                scan(Files.readAllBytes(qrFile), expected);
-                System.out.println("OK  Windows ShareQr -> Android camera decoder, GitHub quick-link in 4 orientations");
+            for (String[] pair : new String[][]{{"sample.qr", "sample.link", "OAuth V6"}, {"sample-pat.qr", "sample-pat.link", "Fine-grained PAT V8"}}) {
+                Path qrFile = folder.resolve(pair[0]);
+                Path linkFile = folder.resolve(pair[1]);
+                if (Files.exists(qrFile) && Files.exists(linkFile)) {
+                    String expected = new String(Files.readAllBytes(linkFile), StandardCharsets.UTF_8).trim();
+                    scan(Files.readAllBytes(qrFile), expected);
+                    System.out.println("OK  Windows ShareQr (" + pair[2] + ") -> Android camera decoder in 4 orientations");
+                }
             }
         }
     }

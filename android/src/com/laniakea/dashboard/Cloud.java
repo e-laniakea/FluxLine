@@ -142,9 +142,10 @@ final class Cloud {
         conn.setConnectTimeout(12000);
         conn.setReadTimeout(15000);
         conn.setRequestMethod(method);
-        conn.setRequestProperty("Accept", url.startsWith(webBase) ? "application/json" : "application/vnd.github+json");
-        conn.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
-        conn.setRequestProperty("User-Agent", "Laniakea-Android/3.6.17");
+        boolean webOAuth = url.startsWith(webBase);
+        conn.setRequestProperty("Accept", webOAuth ? "application/json" : "application/vnd.github+json");
+        if (!webOAuth) conn.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
+        conn.setRequestProperty("User-Agent", "Laniakea-Android/3.6.18");
         if (bearer != null && !bearer.isEmpty())
             conn.setRequestProperty("Authorization", "Bearer " + bearer);
         if (ifNoneMatch != null && !ifNoneMatch.isEmpty())

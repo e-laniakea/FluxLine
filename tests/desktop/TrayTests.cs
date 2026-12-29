@@ -39,6 +39,15 @@ namespace Laniakea {
             }).ToArray()
         };
         [STAThread] static int Main(string[] args) {
+            if(args.Contains("--live-github")){
+                var before=System.Net.ServicePointManager.SecurityProtocol;
+                var code=GitHubTransport.RequestDeviceCode(GitHubTransport.ActiveClientId,CancellationToken.None).GetAwaiter().GetResult();
+                var after=System.Net.ServicePointManager.SecurityProtocol;
+                if(string.IsNullOrEmpty(code.UserCode)||string.IsNullOrEmpty(code.DeviceCode)||!code.VerificationUri.StartsWith("https://github.com/"))
+                    throw new Exception("Live GitHub Device Flow returned invalid response");
+                Console.WriteLine("OK  LIVE GitHub Device Flow HTTPS ("+before+" -> "+after+"): user_code="+code.UserCode+" uri="+code.VerificationUri);
+                return 0;
+            }
             string temp=Path.GetFullPath(Path.GetTempPath());
             string folderName="laniakea-tray-"+Guid.NewGuid().ToString("N");
             string root=Path.GetFullPath(Path.Combine(temp,folderName));

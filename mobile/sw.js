@@ -1,5 +1,5 @@
 'use strict';
-const CACHE = 'laniakea-pwa-3.6.17';
+const CACHE = 'laniakea-pwa-3.6.18';
 const SHELL = ['./', './index.html', './manifest.json', './icon.png'];
 
 self.addEventListener('install', event => {

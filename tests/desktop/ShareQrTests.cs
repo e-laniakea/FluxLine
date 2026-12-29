@@ -51,7 +51,12 @@ namespace Laniakea {
             Verify(Sample(140),"D3D531406510EDBB8A1E1B8FEFDEAF3B6875094E534307ECE4891D8FB3270B21",45);
             Verify("https://"+new string('q',60)+".laniakea-cloud-account-12345.workers.dev/#"+seed,
                 "02837368F6B9DE0D684BDCA79C8F01BE54B75EF1D935DD9AC1B71B92D0B43800",45);
-            foreach(string invalid in new[]{null,"","a b","中文",new string('x',155)}){
+            // Version 8 (fine-grained github_pat_ ~168 chars) and Version 9 (max 230 chars) render valid square bitmaps.
+            var v8=ShareQr.Render("https://e-laniakea.github.io/Laniakea/#gh=0123456789abcdef0123456789abcdef.github_pat_"+new string('b',82));
+            if(!v8.IsFrozen||v8.PixelWidth!=(49+8)*5||v8.PixelHeight!=v8.PixelWidth)throw new Exception("Unexpected V8 QR size");
+            var v9=ShareQr.Render(new string('x',ShareQr.MaxLength));
+            if(!v9.IsFrozen||v9.PixelWidth!=(53+8)*5||v9.PixelHeight!=v9.PixelWidth)throw new Exception("Unexpected V9 QR size");
+            foreach(string invalid in new[]{null,"","a b","中文",new string('x',ShareQr.MaxLength+1)}){
                 try{ShareQr.Render(invalid);}
                 catch(ArgumentException){continue;}
                 throw new Exception("Invalid input encoded in QR");

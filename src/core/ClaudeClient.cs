@@ -132,11 +132,11 @@ namespace Laniakea {
         }
 
         static async Task<D> FetchAsync(string token,CancellationToken ct){
-            try{ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;}catch{}
+            GitHubTransport.EnsureTls();
             var req=(HttpWebRequest)WebRequest.Create(Endpoint);
             req.Method="GET";
             req.Accept="application/json";
-            req.UserAgent="Laniakea/3.6.17";
+            req.UserAgent="Laniakea/3.6.18";
             req.Headers[HttpRequestHeader.Authorization]="Bearer "+token;
             req.Headers["anthropic-beta"]=BetaHeader;
             req.AllowAutoRedirect=false;

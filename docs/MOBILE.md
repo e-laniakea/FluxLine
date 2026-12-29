@@ -1,6 +1,6 @@
 # 手机同步指南（GitHub 账号零部署）
 
-Laniakea `3.6.17` 通过你自己的 **GitHub 私有 Gist（`laniakea-sync.json`）** 在电脑与手机之间同步脱敏后的只读额度，无需租服务器、无需 Cloudflare / Node.js / Wrangler，永久零运维成本。
+Laniakea `3.6.18` 通过你自己的 **GitHub 私有 Gist（`laniakea-sync.json`）** 在电脑与手机之间同步脱敏后的只读额度，无需租服务器、无需 Cloudflare / Node.js / Wrangler，永久零运维成本。
 
 ## 第一步：电脑端开启同步
 
@@ -11,7 +11,7 @@ Laniakea `3.6.17` 通过你自己的 **GitHub 私有 Gist（`laniakea-sync.json`
 ## 第二步：手机端连接
 
 ### Android 客户端（APK）
-1. 下载安装 `Laniakea-3.6.17-Android.apk`（仅 ~120 KB，支持 Android 8.0+）。
+1. 下载安装 `Laniakea-3.6.18-Android.apk`（仅 ~120 KB，支持 Android 8.0+）。
 2. 选择任一方式连接：
    - **一键登录（推荐）**：点击 **「使用 GitHub 一键登录」**，浏览器确认授权后自动发现你的 `laniakea-sync.json` 并立即同步。
    - **扫码秒连 / 口令登录**：点击 **「扫电脑二维码快速连接」** 扫描电脑端二维码，或直接粘贴同步口令。

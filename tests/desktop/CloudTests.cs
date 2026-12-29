@@ -31,12 +31,25 @@ namespace Laniakea {
             GitHubSyncConfig.Delete(root);
             if(GitHubSyncConfig.Load(root)!=null)throw new Exception("DPAPI delete failed");
 
-            // Raw square luma buffer for the Android scanner tests.
+            GitHubTransport.EnsureTls();
+            if((ServicePointManager.SecurityProtocol&SecurityProtocolType.Tls12)==0)
+                throw new Exception("TLS 1.2 not enabled by GitHubTransport.EnsureTls()");
+            if(!GitHubTransport.DescribeError(new WebException("tls",WebExceptionStatus.SecureChannelFailure)).Contains("TLS"))
+                throw new Exception("TLS diagnostic text missing");
+
+            // Raw square luma buffers for the Android scanner tests (OAuth V6 + fine-grained PAT V8).
             var image=ShareQr.Render(cfg.Link);
             byte[] pixels=new byte[image.PixelWidth*image.PixelHeight];
             image.CopyPixels(pixels,image.PixelWidth,0);
             File.WriteAllBytes(Path.Combine(dest,"sample.qr"),pixels);
             File.WriteAllText(Path.Combine(dest,"sample.link"),cfg.Link,new UTF8Encoding(false));
+            string patToken="github_pat_"+new string('b',82);
+            var patCfg=new GitHubSyncConfig(patToken,"e-laniakea",gistId);
+            var patImg=ShareQr.Render(patCfg.Link);
+            byte[] patPixels=new byte[patImg.PixelWidth*patImg.PixelHeight];
+            patImg.CopyPixels(patPixels,patImg.PixelWidth,0);
+            File.WriteAllBytes(Path.Combine(dest,"sample-pat.qr"),patPixels);
+            File.WriteAllText(Path.Combine(dest,"sample-pat.link"),patCfg.Link,new UTF8Encoding(false));
             string html=SharePage.Render(fake,Sources.Google);
             File.WriteAllText(Path.Combine(dest,"sample.html"),html,new UTF8Encoding(false));
 
@@ -63,7 +76,9 @@ namespace Laniakea {
                                 respJson=J.Json(new D{["device_code"]="dev123",["user_code"]="ABCD-1234",["verification_uri"]="https://github.com/login/device",["interval"]=1,["expires_in"]=120});
                             }else if(method=="POST"&&path=="/login/oauth/access_token"){
                                 devicePolls++;
-                                respJson=devicePolls==1?J.Json(new D{["error"]="authorization_pending"}):J.Json(new D{["access_token"]=token});
+                                if(devicePolls==1){status=502;respJson="{\"message\":\"bad gateway\"}";}
+                                else if(devicePolls==2)respJson=J.Json(new D{["error"]="authorization_pending"});
+                                else respJson=J.Json(new D{["access_token"]=token});
                             }else if(ctx.Request.Headers["Authorization"]!="Bearer "+token){
                                 status=401;respJson="{\"message\":\"Bad credentials\"}";
                             }else if(method=="GET"&&path=="/user"){
@@ -94,6 +109,11 @@ namespace Laniakea {
                     GitHubTransport.ApiBase=baseUrl;GitHubTransport.WebBase=baseUrl;
                     var dc=GitHubTransport.RequestDeviceCode("Ov23TestClient",CancellationToken.None).GetAwaiter().GetResult();
                     if(dc.UserCode!="ABCD-1234")throw new Exception("Device code mismatch");
+                    // Test transient 502 retry + instant checkNow wakeup without waiting 5s each poll.
+                    using(var checkNow=new SemaphoreSlim(3,3)){
+                        string polled=GitHubTransport.PollDeviceToken("Ov23TestClient",dc,CancellationToken.None,checkNow).GetAwaiter().GetResult();
+                        if(polled!=token||devicePolls!=3)throw new Exception("Device poll retry/wakeup mismatch");
+                    }
                     var connected=GitHubTransport.Connect(token,CancellationToken.None).GetAwaiter().GetResult();
                     if(connected.User!="e-laniakea"||connected.GistId!=gistId)throw new Exception("GitHub connect mismatch");
                     var r1=GitHubTransport.Sync(connected,false,new D{["html"]=html,["busy"]=false},"",CancellationToken.None).GetAwaiter().GetResult();

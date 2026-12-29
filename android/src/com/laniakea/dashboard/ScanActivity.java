@@ -26,11 +26,16 @@ public final class ScanActivity extends Activity implements TextureView.SurfaceT
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Runnable resetHint = () -> showHint(GUIDE, false);
     private final Runnable timeout = () -> end(TIMEOUT, null);
+    private final Runnable autoRefocus = this::refocus;
     private TextView hint;
     private TextureView preview;
     private boolean resumed, requested, finished;
     private DisplayManager displays;
     private Session active;
+
+    private void refocus() {
+        if (active != null && resumed && !finished) active.triggerFocus(false);
+    }
 
     private int dp(int size) { return Math.round(getResources().getDisplayMetrics().density * size); }
     private TextView text(String content, int sp, int color) {
@@ -84,7 +89,7 @@ public final class ScanActivity extends Activity implements TextureView.SurfaceT
         square.setBackgroundColor(Color.BLACK);
         square.addView(preview, -1, -1);
         square.addView(new Corners(), -1, -1);
-        square.setOnClickListener(v -> { if (active != null) active.triggerFocus(); });
+        square.setOnClickListener(v -> { if (active != null) active.triggerFocus(true); });
 
         root.addView(text("仅扫描电脑端 Laniakea 3.6.16+ 生成的同步二维码", 12, 0xff9aa2b2), -1, -2);
         Button cancel = new Button(this, null, android.R.attr.borderlessButtonStyle);
@@ -162,7 +167,7 @@ public final class ScanActivity extends Activity implements TextureView.SurfaceT
         catch (CameraAccessException | RuntimeException badCamera) { end(UNAVAILABLE, null); }
     }
     private void close() {
-        ui.removeCallbacks(timeout); ui.removeCallbacks(resetHint);
+        ui.removeCallbacks(timeout); ui.removeCallbacks(resetHint); ui.removeCallbacks(autoRefocus);
         Session old = active;
         active = null;
         if (old != null) old.release();
@@ -187,19 +192,22 @@ public final class ScanActivity extends Activity implements TextureView.SurfaceT
         preview.setTransform(matrix);
     }
 
-    // Prefer crisp 1080p (short edge up to 1080px, major up to 1920px) so dense Version-6 QR codes resolve easily.
+    // Prefer crisp 1080p (short edge up to 1080px, major up to 1920px), falling back to smallest common size on exotic HALs.
     private Size choose(StreamConfigurationMap map) {
         if (map == null) return null;
         Size[] a = map.getOutputSizes(SurfaceTexture.class);
         Size[] b = map.getOutputSizes(ImageFormat.YUV_420_888);
         if (a == null || b == null) return null;
-        Size best = null;
+        Size best = null, fallback = null;
         for (Size s : a) {
+            if (!Arrays.asList(b).contains(s)) continue;
             int major = Math.max(s.getWidth(), s.getHeight()), minor = Math.min(s.getWidth(), s.getHeight());
-            if (major > 1920 || minor > 1080 || !Arrays.asList(b).contains(s)) continue;
+            if (minor >= 240 && (fallback == null || minor < Math.min(fallback.getWidth(), fallback.getHeight())))
+                fallback = s;
+            if (major > 1920 || minor > 1080) continue;
             if (best == null || minor > Math.min(best.getWidth(), best.getHeight())) best = s;
         }
-        return best;
+        return best != null ? best : fallback;
     }
 
     private static int bestAfMode(CameraCharacteristics info) {
@@ -235,7 +243,9 @@ public final class ScanActivity extends Activity implements TextureView.SurfaceT
                 if (candidate == null) continue;
                 boolean back = Integer.valueOf(CameraCharacteristics.LENS_FACING_BACK).equals(c.get(CameraCharacteristics.LENS_FACING));
                 int af = bestAfMode(c);
-                int score = (back ? 10 : 0) + (af >= 0 ? 5 : 0);
+                Float minFocus = c.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE);
+                boolean hasRealAf = af >= 0 && (minFocus == null || minFocus > 0f);
+                int score = (back ? 10 : 0) + (hasRealAf ? 6 : (af >= 0 ? 2 : 0));
                 if (score > bestScore) {
                     bestScore = score; chosen = id; info = c; size = candidate; focus = af;
                 }
@@ -254,8 +264,8 @@ public final class ScanActivity extends Activity implements TextureView.SurfaceT
             manager.openCamera(chosen, this, ui);
         }
 
-        void triggerFocus() {
-            if (camera == null || capturing == null || closed) return;
+        void triggerFocus(boolean showBanner) {
+            if (camera == null || capturing == null || closed || focus == -1) return;
             try {
                 CaptureRequest.Builder req = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
                 req.addTarget(surface);
@@ -263,9 +273,13 @@ public final class ScanActivity extends Activity implements TextureView.SurfaceT
                 req.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO);
                 req.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START);
                 capturing.capture(req.build(), null, ui);
-                showHint("正在重新对焦…", false);
-                ui.removeCallbacks(resetHint);
-                ui.postDelayed(resetHint, 1200);
+                if (showBanner) {
+                    showHint("正在重新对焦…", false);
+                    ui.removeCallbacks(resetHint);
+                    ui.postDelayed(resetHint, 1200);
+                }
+                ui.removeCallbacks(autoRefocus);
+                ui.postDelayed(autoRefocus, 3500);
             } catch (CameraAccessException | RuntimeException ignored) {}
         }
 
@@ -285,6 +299,10 @@ public final class ScanActivity extends Activity implements TextureView.SurfaceT
                                 request.addTarget(frames.getSurface());
                                 session.setRepeatingRequest(request.build(), null, ui);
                                 showHint(GUIDE, false);
+                                if (focus != -1) {
+                                    ui.removeCallbacks(autoRefocus);
+                                    ui.postDelayed(autoRefocus, 3500);
+                                }
                             } catch (CameraAccessException | RuntimeException failure) { end(UNAVAILABLE, null); }
                         }
                         @Override public void onConfigureFailed(CameraCaptureSession session) {

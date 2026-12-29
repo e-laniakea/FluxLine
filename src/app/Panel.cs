@@ -317,7 +317,7 @@ namespace Laniakea {
             IsVisibleChanged+=(s,e)=>{
                 if(IsVisible)return;
                 HiddenAt=Snapshot.Clock;
-                if(setup==SetupPage.Cloud)ReturnToBoard();
+                if(setup==SetupPage.Cloud&&CloudBusy?.Invoke()!=true)ReturnToBoard();
             };
             PreviewKeyDown+=(s,e)=>{
                 if(Configuring){if(e.Key==Key.Escape){SetupBack();e.Handled=true;}return;}

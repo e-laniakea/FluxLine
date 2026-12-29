@@ -6,18 +6,23 @@ namespace Laniakea {
     // Encode locally. The fragment of a cloud pairing URL is a private key.
     // Select the smallest supported symbol so mobile cameras have large modules.
     internal sealed class ShareQr {
-        const int Margin=4, Scale=6;
-        readonly int Size, Data, Blocks, Parity;
-        // Version, number of blocks, data and Reed-Solomon bytes per block at level L.
+        internal const int MaxLength=230;
+        const int Margin=4;
+        readonly int Version, Size, Data, Blocks, Parity, Scale;
+        // Version, number of equal blocks, data and Reed-Solomon bytes per block at level L (ISO/IEC 18004).
+        // Supports both OAuth gho_ quick-links (~115 chars, Version 6) and fine-grained github_pat_ (~168 chars, Version 8).
         static readonly ShareQr[] Profiles={
-            new ShareQr(4,1,80,20), new ShareQr(5,1,108,26),
-            new ShareQr(6,2,68,18), new ShareQr(7,2,78,20)
+            new ShareQr(4,1,80,20,6),  new ShareQr(5,1,108,26,6),
+            new ShareQr(6,2,68,18,6),  new ShareQr(7,2,78,20,5),
+            new ShareQr(8,2,97,24,5),  new ShareQr(9,2,116,30,5)
         };
-        ShareQr(int version,int blocks,int data,int parity){
+        ShareQr(int version,int blocks,int data,int parity,int scale){
+            Version=version;
             Size=17+4*version;
             Data=data*blocks;
             Blocks=blocks;
             Parity=parity;
+            Scale=scale;
         }
         internal static BitmapSource Render(string address){
             if(!string.IsNullOrEmpty(address))
@@ -112,16 +117,19 @@ namespace Laniakea {
             Finder(3,3);Finder(3,Size-4);Finder(Size-4,3);
             for(int i=8;i<Size-8;i++)map[i,6]=map[6,i]=(i&1)==0;
             // The three finder corners take precedence over alignment marks.
-            int[] centers=Size==45?new[]{6,22,38}:new[]{6,Size-7};
+            int[] centers=Version>=7?new[]{6,(Size-13)/2+6,Size-7}:new[]{6,Size-7};
             foreach(int row in centers)foreach(int col in centers){
                 if((row==6&&(col==6||col==Size-7))||(row==Size-7&&col==6))continue;
                 for(int y=-2;y<=2;y++)
                     for(int x=-2;x<=2;x++)
                         map[row+y,col+x]=Math.Max(Math.Abs(x),Math.Abs(y))!=1;
             }
-            if(Size==45){
-                // The 18 version information bits for version 7, including BCH.
-                const int versionBits=0x07C94;
+            if(Version>=7){
+                // 18-bit BCH(18,6) version information (generator 0x1F25) for versions 7..9.
+                int rem=Version<<12;
+                for(int i=17;i>=12;i--)
+                    if((rem&(1<<i))!=0)rem^=0x1F25<<(i-12);
+                int versionBits=(Version<<12)|rem;
                 for(int i=0;i<18;i++){
                     int a=Size-11+i%3,b=i/3;
                     map[a,b]=map[b,a]=(versionBits&(1<<i))!=0;

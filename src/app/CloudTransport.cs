@@ -110,6 +110,40 @@ namespace Laniakea {
             }
         }
 
+        static GitHubTransport(){EnsureTls();}
+
+        // Standalone .NET Framework 4.8 executables compiled without an .exe.config default to TLS 1.0,
+        // which GitHub immediately rejects with SecureChannelFailure. Enforce TLS 1.2 + TLS 1.3 globally.
+        internal static void EnsureTls(){
+            try{ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12|(SecurityProtocolType)12288;}
+            catch{try{ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;}catch{}}
+        }
+
+        internal static string DescribeError(Exception ex){
+            if(ex is GitHubAuthException)return ex.Message;
+            if(ex is OperationCanceledException)return "连接超时，请检查网络或代理后重试";
+            if(ex is WebException wex){
+                switch(wex.Status){
+                    case WebExceptionStatus.SecureChannelFailure:
+                    case WebExceptionStatus.TrustFailure:
+                        return "GitHub 安全连接（TLS）失败，请检查系统时间或代理证书";
+                    case WebExceptionStatus.NameResolutionFailure:
+                    case WebExceptionStatus.ProxyNameResolutionFailure:
+                        return "无法解析 GitHub 域名，请检查网络或代理设置";
+                    case WebExceptionStatus.ConnectFailure:
+                    case WebExceptionStatus.ConnectionClosed:
+                        return "无法连接 GitHub 服务器，请检查网络或系统代理";
+                    case WebExceptionStatus.Timeout:
+                    case WebExceptionStatus.RequestCanceled:
+                        return "连接 GitHub 超时，请检查网络后重试";
+                    default:
+                        return "连接 GitHub 失败（"+wex.Status+"），请检查网络或代理";
+                }
+            }
+            if(ex is IOException)return ex.Message;
+            return "GitHub 登录失败，请检查网络或代理后重试";
+        }
+
         static bool AllowedEndpoint(string url){
             if(!Uri.TryCreate(url,UriKind.Absolute,out var u))return false;
             if(u.Scheme=="https")return true;
@@ -118,13 +152,15 @@ namespace Laniakea {
 
         static async Task<Tuple<HttpStatusCode,string,string>> SendRaw(
             string method,string url,string token,string contentType,string body,string ifNoneMatch,CancellationToken cancel){
+            EnsureTls();
             if(!AllowedEndpoint(url))throw new InvalidOperationException("Unsupported endpoint");
             cancel.ThrowIfCancellationRequested();
+            bool webOAuth=url.StartsWith(WebBase.TrimEnd('/')+"/login/",StringComparison.OrdinalIgnoreCase);
             var req=(HttpWebRequest)WebRequest.Create(url);
             req.Method=method;
-            req.UserAgent="Laniakea/3.6.17";
-            req.Accept="application/vnd.github+json";
-            req.Headers["X-GitHub-Api-Version"]="2022-11-28";
+            req.UserAgent="Laniakea/3.6.18";
+            req.Accept=webOAuth?"application/json":"application/vnd.github+json";
+            if(!webOAuth)req.Headers["X-GitHub-Api-Version"]="2022-11-28";
             if(!string.IsNullOrEmpty(token))req.Headers[HttpRequestHeader.Authorization]="Bearer "+token;
             if(!string.IsNullOrEmpty(ifNoneMatch))req.Headers[HttpRequestHeader.IfNoneMatch]=ifNoneMatch;
             req.AllowAutoRedirect=false;req.PreAuthenticate=false;req.UseDefaultCredentials=false;
@@ -177,18 +213,28 @@ namespace Laniakea {
             },cancel);
         }
 
-        internal static Task<string> PollDeviceToken(string clientId,GitHubDeviceCode code,CancellationToken cancel){
+        internal static Task<string> PollDeviceToken(string clientId,GitHubDeviceCode code,CancellationToken cancel,SemaphoreSlim checkNow=null){
             return Task.Run(async ()=>{
-                int delay=code.IntervalSec;
+                int delay=code.IntervalSec,netErrors=0;
                 long deadline=Snapshot.Clock+code.ExpiresInSec*1000L;
                 string form="client_id="+Uri.EscapeDataString(clientId.Trim())
                     +"&device_code="+Uri.EscapeDataString(code.DeviceCode)
                     +"&grant_type="+Uri.EscapeDataString("urn:ietf:params:oauth:grant-type:device_code");
                 while(Snapshot.Clock<deadline){
-                    await Task.Delay(delay*1000,cancel).ConfigureAwait(false);
-                    var r=await SendRaw("POST",WebBase.TrimEnd('/')+"/login/oauth/access_token",null,
-                        "application/x-www-form-urlencoded",form,null,cancel).ConfigureAwait(false);
-                    if(r.Item1!=HttpStatusCode.OK)throw new GitHubAuthException("GitHub 授权请求失败");
+                    if(checkNow!=null)await checkNow.WaitAsync(delay*1000,cancel).ConfigureAwait(false);
+                    else await Task.Delay(delay*1000,cancel).ConfigureAwait(false);
+                    Tuple<HttpStatusCode,string,string> r;
+                    try{
+                        r=await SendRaw("POST",WebBase.TrimEnd('/')+"/login/oauth/access_token",null,
+                            "application/x-www-form-urlencoded",form,null,cancel).ConfigureAwait(false);
+                    }catch(Exception ex) when(!(ex is OperationCanceledException)&&++netErrors<=4){
+                        continue;
+                    }
+                    if(r.Item1!=HttpStatusCode.OK){
+                        if((int)r.Item1>=500&&++netErrors<=4)continue;
+                        throw new GitHubAuthException("GitHub 授权请求失败 ("+(int)r.Item1+")");
+                    }
+                    netErrors=0;
                     var json=J.Parse(r.Item2);
                     string tok=J.Str(json,"access_token");
                     if(GitHubSyncConfig.ValidToken(tok))return tok;
@@ -205,53 +251,63 @@ namespace Laniakea {
 
         internal static Task<GitHubSyncConfig> Connect(string token,CancellationToken cancel,string preferredGistId=null){
             return Task.Run(async ()=>{
-                token=(token??"").Trim();
-                if(!GitHubSyncConfig.ValidToken(token))throw new GitHubAuthException("Token 格式无效，请粘贴完整的 GitHub Token");
-                var u=await SendRaw("GET",ApiBase.TrimEnd('/')+"/user",token,null,null,null,cancel).ConfigureAwait(false);
-                if(u.Item1==HttpStatusCode.Unauthorized||u.Item1==HttpStatusCode.Forbidden)
-                    throw new GitHubAuthException("GitHub Token 无效或缺少 gist 权限");
-                if(u.Item1!=HttpStatusCode.OK)throw new IOException("无法连接 GitHub ("+(int)u.Item1+")");
-                string user=J.Str(J.Parse(u.Item2),"login");
-                if(!GitHubSyncConfig.ValidUser(user))throw new GitHubAuthException("无法识别 GitHub 用户名");
-
-                string gistId="";
-                if(GitHubSyncConfig.ValidGistId(preferredGistId)){
-                    var check=await SendRaw("GET",ApiBase.TrimEnd('/')+"/gists/"+preferredGistId,token,null,null,null,cancel).ConfigureAwait(false);
-                    if(check.Item1==HttpStatusCode.OK&&J.Obj(J.Parse(check.Item2),"files").ContainsKey(GitHubSyncConfig.GistFileName))
-                        gistId=preferredGistId;
-                }
-                if(gistId==""){
-                    var list=await SendRaw("GET",ApiBase.TrimEnd('/')+"/gists?per_page=100",token,null,null,null,cancel).ConfigureAwait(false);
-                    if(list.Item1==HttpStatusCode.Unauthorized||list.Item1==HttpStatusCode.Forbidden)
-                        throw new GitHubAuthException("Token 缺少 gist 权限，请勾选 gist 后重新生成");
-                    if(list.Item1!=HttpStatusCode.OK)throw new IOException("无法读取 GitHub Gist 列表");
-                    foreach(var item in J.Arr(J.Parse("{\"items\":"+list.Item2+"}"),"items")){
-                        var g=item as D;if(g==null)continue;
-                        if(J.Obj(g,"files").ContainsKey(GitHubSyncConfig.GistFileName)){
-                            string id=J.Str(g,"id");
-                            if(GitHubSyncConfig.ValidGistId(id)){gistId=id;break;}
-                        }
+                for(int attempt=0;;attempt++){
+                    try{
+                        return await ConnectOnce(token,cancel,preferredGistId).ConfigureAwait(false);
+                    }catch(Exception ex) when(attempt==0&&!(ex is GitHubAuthException)&&!(ex is OperationCanceledException)){
+                        await Task.Delay(1200,cancel).ConfigureAwait(false);
                     }
                 }
-                if(gistId==""){
-                    string initContent=J.Json(new D{
-                        ["v"]=2,["online"]=true,["busy"]=false,["updatedAt"]=0,
-                        ["heartbeatAt"]=Snapshot.Clock,["requested"]=0,["done"]=0,["result"]="",["html"]=""
-                    });
-                    string createBody=J.Json(new D{
-                        ["description"]=GitHubSyncConfig.GistDescription,
-                        ["public"]=false,
-                        ["files"]=new D{[GitHubSyncConfig.GistFileName]=new D{["content"]=initContent}}
-                    });
-                    var created=await SendRaw("POST",ApiBase.TrimEnd('/')+"/gists",token,"application/json",createBody,null,cancel).ConfigureAwait(false);
-                    if(created.Item1==HttpStatusCode.Unauthorized||created.Item1==HttpStatusCode.Forbidden)
-                        throw new GitHubAuthException("Token 缺少创建 Gist 权限，请勾选 gist 权限");
-                    if(created.Item1!=HttpStatusCode.Created&&created.Item1!=HttpStatusCode.OK)
-                        throw new IOException("创建同步 Gist 失败 ("+(int)created.Item1+")");
-                    gistId=J.Str(J.Parse(created.Item2),"id");
-                }
-                return new GitHubSyncConfig(token,user,gistId);
             },cancel);
+        }
+
+        static async Task<GitHubSyncConfig> ConnectOnce(string token,CancellationToken cancel,string preferredGistId){
+            token=(token??"").Trim();
+            if(!GitHubSyncConfig.ValidToken(token))throw new GitHubAuthException("Token 格式无效，请粘贴完整的 GitHub Token");
+            var u=await SendRaw("GET",ApiBase.TrimEnd('/')+"/user",token,null,null,null,cancel).ConfigureAwait(false);
+            if(u.Item1==HttpStatusCode.Unauthorized||u.Item1==HttpStatusCode.Forbidden)
+                throw new GitHubAuthException("GitHub Token 无效或缺少 gist 权限");
+            if(u.Item1!=HttpStatusCode.OK)throw new IOException("无法连接 GitHub ("+(int)u.Item1+")");
+            string user=J.Str(J.Parse(u.Item2),"login");
+            if(!GitHubSyncConfig.ValidUser(user))throw new GitHubAuthException("无法识别 GitHub 用户名");
+
+            string gistId="";
+            if(GitHubSyncConfig.ValidGistId(preferredGistId)){
+                var check=await SendRaw("GET",ApiBase.TrimEnd('/')+"/gists/"+preferredGistId,token,null,null,null,cancel).ConfigureAwait(false);
+                if(check.Item1==HttpStatusCode.OK&&J.Obj(J.Parse(check.Item2),"files").ContainsKey(GitHubSyncConfig.GistFileName))
+                    gistId=preferredGistId;
+            }
+            if(gistId==""){
+                var list=await SendRaw("GET",ApiBase.TrimEnd('/')+"/gists?per_page=100",token,null,null,null,cancel).ConfigureAwait(false);
+                if(list.Item1==HttpStatusCode.Unauthorized||list.Item1==HttpStatusCode.Forbidden)
+                    throw new GitHubAuthException("Token 缺少 gist 权限，请勾选 gist 后重新生成");
+                if(list.Item1!=HttpStatusCode.OK)throw new IOException("无法读取 GitHub Gist 列表 ("+(int)list.Item1+")");
+                foreach(var item in J.Arr(J.Parse("{\"items\":"+list.Item2+"}"),"items")){
+                    var g=item as D;if(g==null)continue;
+                    if(J.Obj(g,"files").ContainsKey(GitHubSyncConfig.GistFileName)){
+                        string id=J.Str(g,"id");
+                        if(GitHubSyncConfig.ValidGistId(id)){gistId=id;break;}
+                    }
+                }
+            }
+            if(gistId==""){
+                string initContent=J.Json(new D{
+                    ["v"]=2,["online"]=true,["busy"]=false,["updatedAt"]=0,
+                    ["heartbeatAt"]=Snapshot.Clock,["requested"]=0,["done"]=0,["result"]="",["html"]=""
+                });
+                string createBody=J.Json(new D{
+                    ["description"]=GitHubSyncConfig.GistDescription,
+                    ["public"]=false,
+                    ["files"]=new D{[GitHubSyncConfig.GistFileName]=new D{["content"]=initContent}}
+                });
+                var created=await SendRaw("POST",ApiBase.TrimEnd('/')+"/gists",token,"application/json",createBody,null,cancel).ConfigureAwait(false);
+                if(created.Item1==HttpStatusCode.Unauthorized||created.Item1==HttpStatusCode.Forbidden)
+                    throw new GitHubAuthException("Token 缺少创建 Gist 权限，请勾选 gist 权限");
+                if(created.Item1!=HttpStatusCode.Created&&created.Item1!=HttpStatusCode.OK)
+                    throw new IOException("创建同步 Gist 失败 ("+(int)created.Item1+")");
+                gistId=J.Str(J.Parse(created.Item2),"id");
+            }
+            return new GitHubSyncConfig(token,user,gistId);
         }
 
         static GitHubSyncReply ParseGistResponse(string body,string etag){

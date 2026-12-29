@@ -20,15 +20,18 @@ import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
 import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicReference;
 
 public final class MainActivity extends Activity {
     private static final int SCAN = 13;
     private static final String CRED = "sealedGitHub", CACHE = "verifiedHtml", UPDATED = "snapshotTime";
     private static final String DEV_CODE = "devCode", DEV_USER = "devUser", DEV_URI = "devUri",
-        DEV_INT = "devInt", DEV_END = "devEnd";
+        DEV_INT = "devInt", DEV_END = "devEnd", DEV_TOK = "devTok";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final ExecutorService deviceIo = Executors.newCachedThreadPool();
+    private final AtomicReference<java.net.HttpURLConnection> activeDeviceConn = new AtomicReference<>();
     private final Runnable tick = this::load;
     private final Runnable deviceTick = () -> pollPendingDevice(false);
 
@@ -36,6 +39,7 @@ public final class MainActivity extends Activity {
     private Future<?> deviceRequest;
     private boolean visible;
     private int generation;
+    private int deviceGen;
     private SharedPreferences prefs;
     private Cloud client;
     private String lastPage, lastEtag;
@@ -43,7 +47,7 @@ public final class MainActivity extends Activity {
     private long updatedAt;
 
     // Pending GitHub Device Flow state (survives browser switch & OS Activity recreation).
-    private String pendingDeviceCode, pendingUserCode, pendingUri;
+    private String pendingDeviceCode, pendingUserCode, pendingUri, pendingGrantedToken;
     private int pendingIntervalSec;
     private long pendingDeadlineMs;
 
@@ -97,9 +101,11 @@ public final class MainActivity extends Activity {
         String dc = prefs.getString(DEV_CODE, "");
         String uc = prefs.getString(DEV_USER, "");
         String uri = prefs.getString(DEV_URI, "");
+        String tok = prefs.getString(DEV_TOK, "");
         int interval = prefs.getInt(DEV_INT, 5);
         if (!dc.isEmpty() && !uc.isEmpty() && end > System.currentTimeMillis()) {
             pendingDeviceCode = dc; pendingUserCode = uc; pendingUri = uri;
+            pendingGrantedToken = Cloud.validToken(tok) ? tok : null;
             pendingIntervalSec = Math.max(5, interval); pendingDeadlineMs = end;
         } else {
             clearPendingDevice();
@@ -110,29 +116,51 @@ public final class MainActivity extends Activity {
         pendingDeviceCode = code.deviceCode;
         pendingUserCode = code.userCode;
         pendingUri = code.verificationUri;
+        pendingGrantedToken = null;
         pendingIntervalSec = Math.max(5, code.intervalSec);
         pendingDeadlineMs = System.currentTimeMillis() + code.expiresInSec * 1000L;
         prefs.edit()
             .putString(DEV_CODE, pendingDeviceCode)
             .putString(DEV_USER, pendingUserCode)
             .putString(DEV_URI, pendingUri)
+            .remove(DEV_TOK)
             .putInt(DEV_INT, pendingIntervalSec)
             .putLong(DEV_END, pendingDeadlineMs)
             .apply();
     }
 
-    private void clearPendingDevice() {
+    private void abortDeviceFlight() {
+        deviceGen++;
         handler.removeCallbacks(deviceTick);
         if (deviceRequest != null) { deviceRequest.cancel(true); deviceRequest = null; }
-        pendingDeviceCode = pendingUserCode = pendingUri = null;
+        java.net.HttpURLConnection old = activeDeviceConn.getAndSet(null);
+        if (old != null) {
+            try { deviceIo.submit(() -> { try { old.disconnect(); } catch (Exception ignored) {} }); }
+            catch (RejectedExecutionException ignored) {}
+        }
+    }
+
+    private void clearPendingDevice() {
+        abortDeviceFlight();
+        pendingDeviceCode = pendingUserCode = pendingUri = pendingGrantedToken = null;
         pendingDeadlineMs = 0;
         if (prefs != null) {
-            prefs.edit().remove(DEV_CODE).remove(DEV_USER).remove(DEV_URI).remove(DEV_INT).remove(DEV_END).apply();
+            prefs.edit().remove(DEV_CODE).remove(DEV_USER).remove(DEV_URI)
+                .remove(DEV_INT).remove(DEV_END).remove(DEV_TOK).apply();
         }
     }
 
     private boolean hasPendingDevice() {
         return pendingDeviceCode != null && pendingDeadlineMs > System.currentTimeMillis();
+    }
+
+    private static String describeNetworkError(Exception e, String fallback) {
+        if (e instanceof Dashboard.Error || e instanceof Cloud.InvalidPairing) return e.getMessage();
+        if (e instanceof java.net.UnknownHostException) return "无法解析 GitHub 域名，请检查手机网络或代理";
+        if (e instanceof java.net.SocketTimeoutException) return "连接 GitHub 超时，请检查网络或代理后重试";
+        if (e instanceof javax.net.ssl.SSLException) return "GitHub 安全连接（SSL/TLS）失败，请检查系统时间或代理";
+        if (e instanceof java.net.ConnectException) return "无法连接 GitHub 服务器，请检查网络或代理";
+        return fallback;
     }
 
     private void restore() {
@@ -179,18 +207,19 @@ public final class MainActivity extends Activity {
 
     @Override public void onStop() {
         visible = false;
-        // Stop dashboard polling, but NEVER wipe pending GitHub Device Flow state when user switches to browser!
-        handler.removeCallbacks(deviceTick);
+        // Abort any in-flight poll socket (which Android may freeze while browser is foreground),
+        // while PRESERVING pendingDeviceCode in SharedPreferences so onStart() polls cleanly at 0ms!
+        abortDeviceFlight();
         cancel();
         if (page != null) page.onPause();
         super.onStop();
     }
 
     @Override public void onDestroy() {
-        handler.removeCallbacks(deviceTick);
-        if (deviceRequest != null) deviceRequest.cancel(true);
+        abortDeviceFlight();
         cancel();
         io.shutdownNow();
+        deviceIo.shutdownNow();
         destroyPage();
         super.onDestroy();
     }
@@ -446,13 +475,15 @@ public final class MainActivity extends Activity {
 
     private void startDeviceLogin() {
         if (deviceRequest != null) return;
+        int gen = ++deviceGen;
         state.setVisibility(View.VISIBLE);
         state.setTextColor(muted);
         state.setText("正在向 GitHub 请求授权码…");
-        deviceRequest = io.submit(() -> {
+        deviceRequest = deviceIo.submit(() -> {
             try {
-                Cloud.DeviceCode code = Cloud.requestDeviceCode(this::openUrl, Cloud.OAUTH_CLIENT_ID);
+                Cloud.DeviceCode code = Cloud.requestDeviceCode(this::openDeviceUrl, Cloud.OAUTH_CLIENT_ID);
                 handler.post(() -> {
+                    if (gen != deviceGen) return;
                     deviceRequest = null;
                     if (isFinishing() || isDestroyed()) return;
                     savePendingDevice(code);
@@ -463,10 +494,13 @@ public final class MainActivity extends Activity {
                 });
             } catch (Exception e) {
                 handler.post(() -> {
+                    if (gen != deviceGen) return;
                     deviceRequest = null;
                     if (isFinishing() || isDestroyed()) return;
-                    error(e instanceof Dashboard.Error ? e.getMessage() : "无法连接 GitHub，请检查手机网络或代理后重试。");
+                    error(describeNetworkError(e, "无法连接 GitHub，请检查手机网络或代理后重试。"));
                 });
+            } finally {
+                activeDeviceConn.set(null);
             }
         });
     }
@@ -477,67 +511,85 @@ public final class MainActivity extends Activity {
             if (page == null) { entry(); error("授权码已过期，请重新点击一键登录。"); }
             return;
         }
-        if (deviceRequest != null) return;
+        if (deviceRequest != null) {
+            if (!manualOrResume) return;
+            // User explicitly tapped "check now" or returned from browser: abort any stale flight immediately.
+            abortDeviceFlight();
+        }
         handler.removeCallbacks(deviceTick);
+        int gen = ++deviceGen;
         String dc = pendingDeviceCode;
+        String savedTok = pendingGrantedToken;
         if (manualOrResume && state != null) {
             state.setVisibility(View.VISIBLE);
             state.setTextColor(muted);
             state.setText("正在向 GitHub 确认授权结果…");
         }
-        deviceRequest = io.submit(() -> {
+        deviceRequest = deviceIo.submit(() -> {
             try {
-                Dashboard.Open open = this::openUrl;
-                Cloud.DevicePoll poll = Cloud.pollDeviceOnce(open, Cloud.OAUTH_CLIENT_ID, dc);
-                if (!poll.token.isEmpty()) {
-                    Cloud connected = Cloud.connect(open, poll.token, "");
-                    String sealed = sealQuietly(connected);
-                    handler.post(() -> {
-                        deviceRequest = null;
-                        clearPendingDevice();
-                        if (isFinishing() || isDestroyed()) return;
-                        saveAndShow(connected, sealed);
-                    });
-                    return;
-                }
-                handler.post(() -> {
-                    deviceRequest = null;
-                    if (isFinishing() || isDestroyed() || !hasPendingDevice()) return;
-                    if (poll.pending) {
-                        if (poll.slowDown) {
-                            pendingIntervalSec += 5;
-                            prefs.edit().putInt(DEV_INT, pendingIntervalSec).apply();
-                        }
-                        if (state != null) {
-                            state.setTextColor(muted);
-                            state.setText("等待你在浏览器确认授权…（" + pendingIntervalSec + " 秒后自动重试）");
-                        }
-                        if (visible) handler.postDelayed(deviceTick, pendingIntervalSec * 1000L);
+                Dashboard.Open open = this::openDeviceUrl;
+                String grantedToken = savedTok;
+                if (grantedToken == null || grantedToken.isEmpty()) {
+                    Cloud.DevicePoll poll = Cloud.pollDeviceOnce(open, Cloud.OAUTH_CLIENT_ID, dc);
+                    if (!poll.token.isEmpty()) {
+                        grantedToken = poll.token;
+                        // Persist token immediately so a transient error in Cloud.connect() never wastes the consumed device_code.
+                        pendingGrantedToken = grantedToken;
+                        prefs.edit().putString(DEV_TOK, grantedToken).apply();
                     } else {
-                        clearPendingDevice();
-                        entry();
-                        error(poll.error);
+                        handler.post(() -> {
+                            if (gen != deviceGen) return;
+                            deviceRequest = null;
+                            if (isFinishing() || isDestroyed() || !hasPendingDevice()) return;
+                            if (poll.pending) {
+                                if (poll.slowDown) {
+                                    pendingIntervalSec += 5;
+                                    prefs.edit().putInt(DEV_INT, pendingIntervalSec).apply();
+                                }
+                                if (state != null) {
+                                    state.setTextColor(muted);
+                                    state.setText("等待你在浏览器确认授权…（" + pendingIntervalSec + " 秒后自动重试）");
+                                }
+                                if (visible) handler.postDelayed(deviceTick, pendingIntervalSec * 1000L);
+                            } else {
+                                clearPendingDevice();
+                                entry();
+                                error(poll.error);
+                            }
+                        });
+                        return;
                     }
+                }
+                Cloud connected = Cloud.connect(open, grantedToken, "");
+                String sealed = sealQuietly(connected);
+                handler.post(() -> {
+                    if (gen != deviceGen) return;
+                    deviceRequest = null;
+                    clearPendingDevice();
+                    if (isFinishing() || isDestroyed()) return;
+                    saveAndShow(connected, sealed);
                 });
             } catch (Exception e) {
                 handler.post(() -> {
+                    if (gen != deviceGen) return;
                     deviceRequest = null;
                     if (isFinishing() || isDestroyed()) return;
-                    if (e instanceof Dashboard.Error) {
-                        // e.g. PC hasn't signed in to GitHub yet: keep waiting screen with clear hint!
-                        if (state != null) {
-                            state.setTextColor(alert);
-                            state.setText(e.getMessage());
-                        }
-                        if (visible && hasPendingDevice()) handler.postDelayed(deviceTick, 8000L);
-                    } else {
-                        if (state != null) {
-                            state.setTextColor(alert);
-                            state.setText("暂时无法连接 GitHub，正在重试…");
-                        }
-                        if (visible && hasPendingDevice()) handler.postDelayed(deviceTick, Math.max(5, pendingIntervalSec) * 1000L);
+                    if (e instanceof Cloud.InvalidPairing) {
+                        clearPendingDevice();
+                        entry();
+                        error(e.getMessage());
+                        return;
+                    }
+                    if (state != null) {
+                        state.setTextColor(alert);
+                        state.setText(describeNetworkError(e, "暂时无法连接 GitHub，正在重试…"));
+                    }
+                    if (visible && hasPendingDevice()) {
+                        handler.postDelayed(deviceTick, Math.max(5, pendingIntervalSec) * 1000L);
                     }
                 });
+            } finally {
+                activeDeviceConn.set(null);
             }
         });
     }
@@ -571,9 +623,7 @@ public final class MainActivity extends Activity {
                 handler.post(() -> {
                     if (generation != id) return;
                     request = null;
-                    String msg = (e instanceof Dashboard.Error || e instanceof Cloud.InvalidPairing)
-                        ? e.getMessage() : "无法连接 GitHub，请检查手机网络。";
-                    error(msg);
+                    error(describeNetworkError(e, "无法连接 GitHub，请检查手机网络或代理。"));
                 });
             }
         });
@@ -606,7 +656,8 @@ public final class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
-        if (code != SCAN || tokenInput == null) return;
+        if (code != SCAN) return;
+        if (state == null) { clearPendingDevice(); entry(); }
         if (result == RESULT_OK) {
             String value = data == null ? null : data.getStringExtra(ScanActivity.PAIRING);
             if (!ScanCode.accepts(value)) {
@@ -615,7 +666,8 @@ public final class MainActivity extends Activity {
             }
             try {
                 Cloud.ParsedInput parsed = Cloud.parseInput(value);
-                tokenInput.setText("");
+                clearPendingDevice();
+                if (tokenInput != null) tokenInput.setText("");
                 connectAsync(parsed.token, parsed.gistId);
             } catch (IOException e) { error(e.getMessage()); }
         } else if (result == ScanActivity.DENIED) {
@@ -629,6 +681,12 @@ public final class MainActivity extends Activity {
 
     private java.net.HttpURLConnection openUrl(java.net.URL target) throws IOException {
         return (java.net.HttpURLConnection) target.openConnection();
+    }
+
+    private java.net.HttpURLConnection openDeviceUrl(java.net.URL target) throws IOException {
+        java.net.HttpURLConnection conn = (java.net.HttpURLConnection) target.openConnection();
+        activeDeviceConn.set(conn);
+        return conn;
     }
 
     private void display(Cloud active, boolean savedPermanent) {

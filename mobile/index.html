@@ -366,7 +366,26 @@
           }
         }
       }
-      if (!gistId) throw new Error('未找到电脑端同步数据，请先在 Windows Laniakea 登录同一 GitHub 账号');
+      if (!gistId) {
+        const initContent = JSON.stringify({
+          v: 2, online: false, busy: false, updatedAt: 0,
+          heartbeatAt: Date.now(), requested: 0, done: 0, result: '', html: ''
+        });
+        const cRes = await ghFetch('/gists', {
+          token,
+          method: 'POST',
+          body: JSON.stringify({
+            description: 'Laniakea Quota Sync',
+            public: false,
+            files: { [GIST_FILE]: { content: initContent } }
+          })
+        });
+        if (cRes.status === 401 || cRes.status === 403) throw new Error('口令缺少创建 Gist 权限，请勾选 gist 后重试');
+        if (!cRes.ok) throw new Error('初始化同步 Gist 失败 (' + cRes.status + ')');
+        const created = await cRes.json();
+        if (!created || !validGistId(created.id)) throw new Error('创建同步 Gist 返回异常');
+        gistId = created.id;
+      }
       return { token, gistId, user };
     }
 

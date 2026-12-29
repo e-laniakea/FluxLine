@@ -9,7 +9,7 @@ namespace Laniakea {
     internal sealed partial class Panel {
         internal Func<bool> CloudReady,CloudEnabled,CloudBusy;
         internal Func<string> CloudStatus,CloudLink,CloudUser,CloudDeviceCode,CloudDeviceUri;
-        internal Action CloudSwitch,CloudLoginDevice,CloudCancelDevice,CloudSignOut;
+        internal Action CloudSwitch,CloudLoginDevice,CloudCheckDevice,CloudCancelDevice,CloudSignOut;
         internal Action<string> CloudLoginToken;
         TextBlock cloudLine;
         PasswordBox tokenInput;
@@ -44,28 +44,34 @@ namespace Laniakea {
                 });
 
                 if(!string.IsNullOrEmpty(deviceCode)){
-                    var codeBox=new Border{
-                        Background=B(ControlBg),BorderBrush=B(CardBorder),BorderThickness=new Thickness(1),
-                        CornerRadius=new CornerRadius(10),Padding=M(12,10,12,10),Margin=M(0,12,0,0)
-                    };
-                    var codeStack=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center};
+                    var codeStack=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,Margin=M(12,10,12,10)};
                     var codeTxt=Txt(deviceCode,22,Ink,true);
                     codeTxt.HorizontalAlignment=HorizontalAlignment.Center;
                     codeStack.Children.Add(codeTxt);
-                    var sub=Txt("已复制授权码，请在浏览器完成确认…",11.5,Accent);
+                    var sub=Txt("点击可再次复制授权码，在浏览器完成确认",11.5,Accent);
                     sub.HorizontalAlignment=HorizontalAlignment.Center;sub.Margin=M(0,4,0,0);
                     codeStack.Children.Add(sub);
-                    codeBox.Child=codeStack;
+                    var codeBox=Button(codeStack,"复制授权码 "+deviceCode,()=>{
+                        try{Clipboard.SetText(deviceCode);CloudNote("已复制授权码 "+deviceCode+"，请在浏览器粘贴确认");}
+                        catch{}
+                    },ControlBg,new CornerRadius(10));
+                    codeBox.BorderBrush=B(CardBorder);codeBox.BorderThickness=new Thickness(1);
+                    codeBox.Margin=M(0,12,0,0);
                     intro.Children.Add(codeBox);
+                    var openBtn=ChoiceButton("再次打开 GitHub 授权页",()=>{
+                        string uri=CloudDeviceUri?.Invoke()??"https://github.com/login/device";
+                        try{Clipboard.SetText(deviceCode);}catch{}
+                        try{Process.Start(new ProcessStartInfo(uri){UseShellExecute=true});}catch{}
+                    },false);
+                    openBtn.Margin=M(0,10,0,0);openBtn.Height=32;
+                    intro.Children.Add(openBtn);
                     body.Children.Add(CardGroup(intro));
                     cloudLine=Txt(CloudStatus?.Invoke()??"等待浏览器确认授权…",11.5,Sub);
-                    cloudLine.HorizontalAlignment=HorizontalAlignment.Center;cloudLine.Margin=M(0,10,0,0);
+                    cloudLine.TextWrapping=TextWrapping.Wrap;cloudLine.TextAlignment=TextAlignment.Center;
+                    cloudLine.HorizontalAlignment=HorizontalAlignment.Center;cloudLine.Margin=M(4,10,4,0);
                     body.Children.Add(cloudLine);
-                    apply="再次打开授权页";
-                    submit=()=>{
-                        string uri=CloudDeviceUri?.Invoke()??"https://github.com/login/device";
-                        try{Process.Start(new ProcessStartInfo(uri){UseShellExecute=true});}catch{}
-                    };
+                    apply="我已完成授权，立即检查";
+                    submit=()=>CloudCheckDevice?.Invoke();
                     back="取消登录";secondary=()=>CloudCancelDevice?.Invoke();
                     return;
                 }
@@ -107,7 +113,8 @@ namespace Laniakea {
                 body.Children.Add(CardGroup(intro));
 
                 cloudLine=Txt(CloudStatus?.Invoke()??"",11.5,Sub);
-                cloudLine.HorizontalAlignment=HorizontalAlignment.Center;cloudLine.Margin=M(0,10,0,0);
+                cloudLine.TextWrapping=TextWrapping.Wrap;cloudLine.TextAlignment=TextAlignment.Center;
+                cloudLine.HorizontalAlignment=HorizontalAlignment.Center;cloudLine.Margin=M(4,10,4,0);
                 body.Children.Add(cloudLine);
 
                 apply=busy?"正在验证…":"登录并开启同步";
@@ -136,11 +143,11 @@ namespace Laniakea {
             }
 
             string address=CloudLink();
-            bool hasImage=!string.IsNullOrEmpty(address)&&address.Length<=154;
+            bool hasImage=!string.IsNullOrEmpty(address)&&address.Length<=ShareQr.MaxLength;
             if(hasImage){
                 var bmp=ShareQr.Render(address);
-                // Render at exact 1:1 native integer pixel size (Scale=6 from ShareQr) so zero aliasing/blur occurs on monitor screens.
-                double side=Math.Min(294,bmp.PixelWidth);
+                // Render at exact 1:1 native integer pixel size so zero aliasing/blur occurs on monitor screens.
+                double side=Math.Min(305,bmp.PixelWidth);
                 var qrImg=new Image{Source=bmp,Width=side,Height=side,Stretch=Stretch.Uniform,SnapsToDevicePixels=true};
                 RenderOptions.SetBitmapScalingMode(qrImg,BitmapScalingMode.NearestNeighbor);
                 var frame=new Border{Background=Brushes.White,CornerRadius=new CornerRadius(12),Padding=new Thickness(10),

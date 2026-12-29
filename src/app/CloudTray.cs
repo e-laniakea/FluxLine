@@ -14,6 +14,7 @@ namespace Laniakea {
         int cloudVersion;
         readonly CancellationTokenSource cloudStop=new CancellationTokenSource();
         CancellationTokenSource deviceCancel;
+        SemaphoreSlim deviceCheckNow;
         internal Func<GitHubSyncConfig,bool,D,string,CancellationToken,Task<GitHubSyncReply>> SendCloud=GitHubTransport.Sync;
         string PauseFile=>Path.Combine(cloudFolder,"cloud.paused");
         string ClearFile=>Path.Combine(cloudFolder,"cloud.clear");
@@ -37,6 +38,7 @@ namespace Laniakea {
             window.CloudSwitch=ToggleCloud;
             window.CloudLoginToken=LoginGitHubToken;
             window.CloudLoginDevice=StartGitHubDeviceLogin;
+            window.CloudCheckDevice=TriggerGitHubDeviceCheck;
             window.CloudCancelDevice=CancelGitHubDeviceLogin;
             window.CloudSignOut=SignOutGitHub;
         }
@@ -44,8 +46,14 @@ namespace Laniakea {
             cloudHint=text;
             window.CloudNote(text);
         }
+        void TriggerGitHubDeviceCheck(){
+            if(!cloudConnecting||deviceCheckNow==null)return;
+            CloudNote("正在立即向 GitHub 确认授权结果…");
+            try{if(deviceCheckNow.CurrentCount==0)deviceCheckNow.Release();}catch{}
+        }
         void CancelGitHubDeviceLogin(){
             deviceCancel?.Cancel();deviceCancel?.Dispose();deviceCancel=null;
+            deviceCheckNow?.Dispose();deviceCheckNow=null;
             cloudConnecting=false;cloudDeviceCodeText=cloudDeviceUri="";
             CloudNote("已取消登录");
             window.OpenCloud();
@@ -59,8 +67,11 @@ namespace Laniakea {
             }
             cloudConnecting=true;cloudDeviceCodeText=cloudDeviceUri="";
             deviceCancel?.Cancel();deviceCancel?.Dispose();
+            deviceCheckNow?.Dispose();
             deviceCancel=CancellationTokenSource.CreateLinkedTokenSource(cloudStop.Token);
+            deviceCheckNow=new SemaphoreSlim(0,1);
             var ct=deviceCancel.Token;
+            var checkNow=deviceCheckNow;
             CloudNote("正在向 GitHub 请求授权码…");
             window.OpenCloud();
             try{
@@ -70,17 +81,20 @@ namespace Laniakea {
                 try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(code.VerificationUri){UseShellExecute=true});}catch{}
                 CloudNote("已复制授权码 "+code.UserCode+"，请在浏览器确认授权…");
                 window.OpenCloud();
-                string token=await GitHubTransport.PollDeviceToken(clientId,code,ct);
+                string token=await GitHubTransport.PollDeviceToken(clientId,code,ct,checkNow);
+                CloudNote("授权已通过，正在初始化云端同步空间…");
                 var cfg=await GitHubTransport.Connect(token,ct);
-                ActivateGitHubConfig(cfg);
+                ActivateGitHubConfig(cfg,true);
             }catch(OperationCanceledException){
-                CloudNote("已取消登录");
+                CloudNote(ct.IsCancellationRequested?"已取消登录":"连接 GitHub 超时，请检查网络后重试");
+                if(!ct.IsCancellationRequested)window.SetupMessage(cloudHint,true);
             }catch(Exception ex){
-                CloudNote(ex is GitHubAuthException?ex.Message:"GitHub 登录失败，请检查网络后重试");
+                CloudNote(GitHubTransport.DescribeError(ex));
                 window.SetupMessage(cloudHint,true);
             }finally{
                 cloudConnecting=false;cloudDeviceCodeText=cloudDeviceUri="";
                 deviceCancel?.Dispose();deviceCancel=null;
+                deviceCheckNow?.Dispose();deviceCheckNow=null;
                 window.OpenCloud();
             }
         }
@@ -97,23 +111,27 @@ namespace Laniakea {
             window.OpenCloud();
             try{
                 var cfg=await GitHubTransport.Connect(token,cloudStop.Token,preferredGist);
-                ActivateGitHubConfig(cfg);
+                ActivateGitHubConfig(cfg,false);
             }catch(Exception ex){
-                CloudNote(ex is GitHubAuthException?ex.Message:"连接 GitHub 失败，请检查网络或 Token 权限");
+                CloudNote(GitHubTransport.DescribeError(ex));
                 window.SetupMessage(cloudHint,true);
             }finally{
                 cloudConnecting=false;
                 window.OpenCloud();
             }
         }
-        void ActivateGitHubConfig(GitHubSyncConfig cfg){
+        void ActivateGitHubConfig(GitHubSyncConfig cfg,bool revealQr){
             cfg.Save(cloudFolder);
             try{if(File.Exists(PauseFile))File.Delete(PauseFile);}catch{}
             try{if(File.Exists(ClearFile))File.Delete(ClearFile);}catch{}
             cloud=cfg;cloudPaused=false;cloudClearing=false;cloudEtag="";cloudVersion++;
             cloudFresh=Enabled;cloudChanged=Snapshot.Clock;cloudNext=0;cloudLastHeartbeat=0;
             CloudNote("已登录 @"+cfg.User+" · 正在同步首批数据");
-            window.SetupMessage("已登录 @"+cfg.User+"，手机登录同一账号即可同步");
+            window.SetupMessage("已登录 @"+cfg.User+"，手机扫码或登录同一账号即可同步");
+            if(revealQr){
+                window.OpenCloud();
+                if(!window.IsVisible)window.Reveal();
+            }
             CloudTick();
         }
         async void SignOutGitHub(){
