@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     internal interface IQuotaSession:IDisposable {
         Task<string> Exchange(string request,CancellationToken token);
     }
@@ -18,8 +18,8 @@ namespace Laniakea {
     // The interactive login is separate from every background run. No extension,
     // inherited profile, debugging channel or injected code in the login window.
     internal static class QuotaProfile {
-        internal static string DataDir=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Laniakea","3.6");
-        internal static string Folder=>Path.Combine(DataDir,"LaniakeaQuotaProfile");
+        internal static string DataDir=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"FluxLine","1.0");
+        internal static string Folder=>Path.Combine(DataDir,"FluxLineQuotaProfile");
         static string Marker=>Path.Combine(DataDir,"independent-login.pending");
         internal static bool Pending=>File.Exists(Marker);
         internal static bool HasProfile=>Directory.Exists(Path.Combine(Folder,"Default"));
@@ -34,7 +34,7 @@ namespace Laniakea {
         }
         internal static bool BrowserInstalled()=>ChromePath()!=null;
         internal static void CheckFolder(string folder,bool create){
-            if(!Path.IsPathRooted(folder)||Path.GetFileName(folder)!="LaniakeaQuotaProfile")throw new IOException();
+            if(!Path.IsPathRooted(folder)||Path.GetFileName(folder)!="FluxLineQuotaProfile")throw new IOException();
             if(create)Directory.CreateDirectory(folder);
             var info=new DirectoryInfo(folder);
             for(var dir=info;dir!=null;dir=dir.Parent)
@@ -227,7 +227,7 @@ namespace Laniakea {
                     if(timer.ElapsedMilliseconds>=20000)return Failed("timeout");
                 }
                 string fid=Required(frame,"id"),loader=Required(frame,"loaderId");
-                var isolated=await active.Call("Page.createIsolatedWorld",new D{["frameId"]=fid,["worldName"]="Laniakea quota"},s,token).ConfigureAwait(false);
+                var isolated=await active.Call("Page.createIsolatedWorld",new D{["frameId"]=fid,["worldName"]="FluxLine quota"},s,token).ConfigureAwait(false);
                 int context=J.Int(isolated,"executionContextId");
                 if(context<=0)return Failed("network");
                 var expression="(async()=>{\n"+Reader.Value+"\nreturn readQuotaPage("+J.Json(page.Id)+","+J.Json(salt)+");})()";
@@ -282,7 +282,7 @@ namespace Laniakea {
                     if(timer.ElapsedMilliseconds>=20000)return new D{["state"]="timeout"};
                 }
                 string fid=Required(frame,"id"),loader=Required(frame,"loaderId");
-                var isolated=await active.Call("Page.createIsolatedWorld",new D{["frameId"]=fid,["worldName"]="Laniakea grants"},s,token).ConfigureAwait(false);
+                var isolated=await active.Call("Page.createIsolatedWorld",new D{["frameId"]=fid,["worldName"]="FluxLine grants"},s,token).ConfigureAwait(false);
                 int context=J.Int(isolated,"executionContextId");
                 if(context<=0)return new D{["state"]="network"};
                 var expression="(()=>{\n"+GrantReader.Value+"\nreturn readGrantPage();})()";

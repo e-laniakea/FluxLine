@@ -1,9 +1,9 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
-using static Laniakea.PanelTone;
+using static FluxLine.PanelTone;
 
-namespace Laniakea {
+namespace FluxLine {
     internal sealed partial class Panel {
         internal bool GrantBusy;
         internal long GrantDue;

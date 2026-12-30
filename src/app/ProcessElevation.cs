@@ -4,7 +4,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
 
-namespace Laniakea {
+namespace FluxLine {
     // Headless Chrome (--headless=new --remote-debugging-pipe) auto-de-elevates
     // and exits when spawned by an Administrator process, severing inherited pipes.
     // Drop excess UAC elevation cleanly to the desktop shell's standard user token.

@@ -3,9 +3,9 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using static Laniakea.PanelTone;
+using static FluxLine.PanelTone;
 
-namespace Laniakea {
+namespace FluxLine {
     internal sealed partial class Panel {
         internal Func<bool> CloudReady,CloudEnabled,CloudBusy;
         internal Func<string> CloudStatus,CloudLink,CloudUser,CloudDeviceCode,CloudDeviceUri;
@@ -107,7 +107,7 @@ namespace Laniakea {
                 System.Windows.Automation.AutomationProperties.SetName(tokenInput,"GitHub 同步口令");
                 inputBorder.Child=tokenInput;
                 intro.Children.Add(inputBorder);
-                var privHint=Txt("绝不读取代码仓库、邮箱或个人资料，仅读写名为 laniakea-sync.json 的私有 Gist。",11,Dim);
+                var privHint=Txt("绝不读取代码仓库、邮箱或个人资料，仅读写名为 fluxline-sync.json 的私有 Gist。",11,Dim);
                 privHint.TextWrapping=TextWrapping.Wrap;privHint.Margin=M(0,8,0,0);
                 intro.Children.Add(privHint);
                 body.Children.Add(CardGroup(intro));

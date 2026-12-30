@@ -1,27 +1,27 @@
 # 手机同步指南（GitHub 账号零部署）
 
-Laniakea `3.6.19` 通过你自己的 **GitHub 私有 Gist（`laniakea-sync.json`）** 在电脑与手机之间同步脱敏后的只读额度，无需租服务器、无需 Cloudflare / Node.js / Wrangler，永久零运维成本。
+FluxLine `1.0.0` 通过你自己的 **GitHub 私有 Gist（`fluxline-sync.json`）** 在电脑与手机之间同步脱敏后的只读额度，无需租服务器、无需 Cloudflare / Node.js / Wrangler，永久零运维成本。
 
 ## 第一步：电脑端开启同步
 
-1. 点击托盘菜单 **「手机同步」**（或「⚙ 设置 → 手机同步」）。
+1. 点击托盘菜单 **「手机同步」**（或「⚙ 设置 → 常规 → 手机同步」）。
 2. 点击 **「使用 GitHub 一键登录」**：软件自动生成 8 位授权码并复制到剪贴板，同时打开 GitHub 官方授权页（仅申请 `gist` 最小权限），在网页点确认即可完成。
-3. 电脑会自动在你的 GitHub 账号下创建名为 `laniakea-sync.json` 的 Secret Gist，并把凭据加密保存在本机 Windows DPAPI 中。（也保留了直接粘贴最小权限 `gist` Token 的备选入口。）
+3. 电脑会自动在你的 GitHub 账号下创建名为 `fluxline-sync.json` 的 Secret Gist，并把凭据加密保存在本机 Windows DPAPI 中。（也保留了直接粘贴最小权限 `gist` Token 的备选入口。）
 
 ## 第二步：手机端连接
 
 ### Android 客户端（APK）
-1. 下载安装 `Laniakea-3.6.19-Android.apk`（仅 ~120 KB，支持 Android 8.0+）。
+1. 下载安装 `FluxLine-1.0.0-Android.apk`（仅 ~120 KB，支持 Android 8.0+）。
 2. 选择任一方式连接：
-   - **一键登录（推荐）**：点击 **「使用 GitHub 一键登录」**，浏览器确认授权后自动发现你的 `laniakea-sync.json` 并立即同步。
+   - **一键登录（推荐）**：点击 **「使用 GitHub 一键登录」**，浏览器确认授权后自动发现你的 `fluxline-sync.json` 并立即同步。
    - **扫码秒连 / 口令登录**：点击 **「扫电脑二维码快速连接」** 扫描电脑端二维码，或直接粘贴同步口令。
 3. 登录凭据存储在 Android Keystore 硬件加密区，支持 5G/Wi-Fi 随时查看并点击顶部 **「刷新」** 远程触发电脑采集。
 
 ### Apple / iPhone（Safari PWA，免装包免越狱）
-1. 静态页面位于仓库 `mobile/` 目录，可直接通过 GitHub Pages（如 `https://<用户名>.github.io/Laniakea/`）或任意静态托管发布。
+1. 静态页面位于仓库 `mobile/` 目录，可直接通过 GitHub Pages（如 `https://e-laniakea.github.io/Laniakea/`）或任意静态托管发布。
 2. 用 iPhone 系统相机扫描电脑端「手机同步」页面中的二维码（或直接打开页面粘贴同步口令）：
    - 快捷链接的 `#gh=...` 片段仅在 Safari 本地解析，**绝不会发送给任何服务器**，登录完成后自动从地址栏擦除。
-3. 在 Safari 点击底部 **「分享」→「添加到主屏幕」**，即可获得带有 `#29` 星标的全屏原生风格 App。
+3. 在 Safari 点击底部 **「分享」→「添加到主屏幕」**，即可获得带有棱镜五角星图标的全屏原生风格 App。
 
 ## 同步频率与限额说明
 

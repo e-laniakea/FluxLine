@@ -6,10 +6,10 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
-using static Laniakea.PanelTone;
+using static FluxLine.PanelTone;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     internal sealed partial class Panel {
         static long? ActivityNumber(D source,string key){
             if(source==null||!source.TryGetValue(key,out var value)||value==null)return null;

@@ -4,7 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     internal sealed partial class Tray {
         long chatDue,cliDue,webDue,lastWebAt,grantDue,lastGrantAt,claudeDue;
         readonly SemaphoreSlim browserLock=new SemaphoreSlim(1,1);

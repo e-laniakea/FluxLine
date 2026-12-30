@@ -4,7 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace Laniakea {
+namespace FluxLine {
     internal static class IndependentTests {
         static void Assert(bool ok,string error){if(!ok)throw new Exception("Headless refresh: "+error);}
         internal static void Boundaries(string root){
@@ -16,10 +16,10 @@ namespace Laniakea {
                 "wrong optional music route");
             Assert(QuotaProfile.LoginStartInfo(@"C:\Test\chrome.exe",LoginTarget.OpenAI).Arguments.EndsWith(IndependentSession.GrantUrl),
                 "wrong OpenAI billing login route");
-            string profile=Path.Combine(root,"LaniakeaQuotaProfile");
+            string profile=Path.Combine(root,"FluxLineQuotaProfile");
             QuotaProfile.CheckFolder(profile,true);
             QuotaProfile.CheckFolder(profile,false);
-            foreach(string other in new[]{root,Path.Combine(profile,"Default"),"LaniakeaQuotaProfile"}){
+            foreach(string other in new[]{root,Path.Combine(profile,"Default"),"FluxLineQuotaProfile"}){
                 try{
                     QuotaProfile.CheckFolder(other,false);
                     throw new Exception("Accepted an unrelated profile");

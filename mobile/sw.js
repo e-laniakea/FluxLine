@@ -1,5 +1,5 @@
 'use strict';
-const CACHE = 'laniakea-pwa-3.6.19';
+const CACHE = 'fluxline-pwa-1.0.0';
 const SHELL = ['./', './index.html', './manifest.json', './icon.png'];
 
 self.addEventListener('install', event => {

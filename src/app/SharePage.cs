@@ -6,18 +6,18 @@ using System.Text;
 using System.Text.RegularExpressions;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     // Read-only projection. Do not serialize the snapshot, page text, user names,
     // project identifiers, account fingerprints, exception messages or URLs.
     internal static class SharePage {
         const string Head=@"<!doctype html>
 <html lang=""zh-CN""><head><meta charset=""utf-8"">
-<meta name=""application-name"" content=""Laniakea"">
+<meta name=""application-name"" content=""FluxLine"">
 <meta name=""viewport"" content=""width=device-width, initial-scale=1"">
 <meta name=""referrer"" content=""no-referrer"">
 <meta name=""robots"" content=""noindex,nofollow,noarchive"">
 <meta http-equiv=""Content-Security-Policy"" content=""default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"">
-<title>额度看板 · Laniakea</title>";
+<title>额度看板 · FluxLine</title>";
         const string Style=@"<style>
 :root{color-scheme:light dark;--bg:#F5F6F8;--card:#FFFFFF;--tile:#F1F3F7;--rail:#E4E7EE;--line:#E5E7EB;--ink:#111318;--sub:#525866;--calm:#181B22;--warn:#D97706;--danger:#DC2626;--accent:#181B22;--face:#111318;--fold:#0284C7;--fold-a:.52}
 @media(prefers-color-scheme:dark){
@@ -89,7 +89,7 @@ footer{text-align:center;margin-top:18px;font-size:11.5px}
         internal static string Render(Snapshot snap,Sources enabled){
             if(snap==null)throw new ArgumentNullException(nameof(snap));
             var b=new StringBuilder(16384);
-            b.Append(Head).Append(Style).Append(Star()).Append("Laniakea</h1>")
+            b.Append(Head).Append(Style).Append(Star()).Append("FluxLine</h1>")
              .Append("<span class='mode'>云端快照")
              .Append("</span></header><div class='meta line'><span>额度看板</span><span>更新于 ")
              .Append(E(Snapshot.Local(snap.Now,"yyyy/MM/dd HH:mm")))

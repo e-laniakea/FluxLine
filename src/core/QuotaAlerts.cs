@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     internal sealed class QuotaAlert {
         internal string Key,Title,Body,TargetTab;
         internal bool Critical,IsReset;

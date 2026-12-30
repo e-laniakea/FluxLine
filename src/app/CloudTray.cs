@@ -4,7 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     internal sealed partial class Tray {
         GitHubSyncConfig cloud;
         string cloudFolder,cloudHint="尚未登录 GitHub 同步",cloudEtag="",cloudDeviceCodeText="",cloudDeviceUri="";

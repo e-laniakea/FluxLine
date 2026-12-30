@@ -4,7 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     // Compiled only by the isolated test runner. All services and secrets are synthetic.
     internal sealed partial class Tray {
         internal static async Task TestBackground(string root) {

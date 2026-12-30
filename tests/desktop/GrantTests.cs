@@ -3,7 +3,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using D=System.Collections.Generic.Dictionary<string,object>;
-namespace Laniakea {
+namespace FluxLine {
     internal static class GrantTests {
         internal static void Run(string root){
             string dir=Directory.CreateDirectory(Path.Combine(root,"test-grants")).FullName;

@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     internal sealed class CodexException:Exception {
         internal readonly string Code;
         internal CodexException(string code):base(code){Code=code;}
@@ -163,7 +163,7 @@ namespace Laniakea {
                 }
                 throw new CodexException("invalid");
             }
-            Send(@"{""id"":1,""method"":""initialize"",""params"":{""clientInfo"":{""name"":""laniakea"",""title"":""Laniakea"",""version"":""3.6.19""}}}");
+            Send(@"{""id"":1,""method"":""initialize"",""params"":{""clientInfo"":{""name"":""fluxline"",""title"":""FluxLine"",""version"":""1.0.0""}}}");
             Receive(1);
             Send(@"{""method"":""initialized"",""params"":{}}");
             string owner="";

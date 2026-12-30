@@ -3,7 +3,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Windows.Forms;
 
-namespace Laniakea {
+namespace FluxLine {
     internal sealed class TrayMenu : ContextMenuStrip {
         internal ToolStripItem OpenItem {get;}
         internal ToolStripItem RefreshItem {get;}

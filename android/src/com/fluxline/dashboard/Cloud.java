@@ -1,4 +1,4 @@
-package com.laniakea.dashboard;
+package com.fluxline.dashboard;
 
 import java.io.*;
 import java.net.HttpURLConnection;
@@ -13,8 +13,8 @@ import java.util.regex.Pattern;
 final class Cloud {
     // Public GitHub OAuth App Client ID (Device Flow enabled, no client secret).
     static final String OAUTH_CLIENT_ID = "Ov23liGxDYJhtHkHdnl7";
-    static final String TOKEN_CREATE_URL = "https://github.com/settings/tokens/new?scopes=gist&description=Laniakea-Sync";
-    static final String GIST_FILE = "laniakea-sync.json";
+    static final String TOKEN_CREATE_URL = "https://github.com/settings/tokens/new?scopes=gist&description=FluxLine-Sync";
+    static final String GIST_FILE = "fluxline-sync.json";
     static final long HEARTBEAT_ONLINE_MS = 10L * 60L * 1000L;
     static final long REFRESH_THROTTLE_MS = 60L * 1000L;
     static String apiBase = "https://api.github.com";
@@ -25,7 +25,7 @@ final class Cloud {
     private static final Pattern GIST_RE = Pattern.compile("[A-Za-z0-9]{16,64}");
     private static final Pattern USER_RE = Pattern.compile("[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?");
     private static final Pattern QUICK_LINK = Pattern.compile(
-        "(?:https://[^#\\s]+#gh=|laniakea-gh://)([A-Za-z0-9]{16,64})\\.([A-Za-z0-9_]{20,255})");
+        "(?:https://[^#\\s]+#gh=|(?:fluxline|laniakea)-gh://)([A-Za-z0-9]{16,64})\\.([A-Za-z0-9_]{20,255})");
 
     final String token, gistId, user;
 
@@ -145,7 +145,7 @@ final class Cloud {
         boolean webOAuth = url.startsWith(webBase);
         conn.setRequestProperty("Accept", webOAuth ? "application/json" : "application/vnd.github+json");
         if (!webOAuth) conn.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
-        conn.setRequestProperty("User-Agent", "Laniakea-Android/3.6.19");
+        conn.setRequestProperty("User-Agent", "FluxLine-Android/1.0.0");
         if (bearer != null && !bearer.isEmpty())
             conn.setRequestProperty("Authorization", "Bearer " + bearer);
         if (ifNoneMatch != null && !ifNoneMatch.isEmpty())
@@ -262,7 +262,7 @@ final class Cloud {
             long now = System.currentTimeMillis();
             String init = "{\"v\":2,\"online\":false,\"busy\":false,\"updatedAt\":0,\"heartbeatAt\":" + now
                 + ",\"requested\":0,\"done\":0,\"result\":\"\",\"html\":\"\"}";
-            String createBody = "{\"description\":\"Laniakea Quota Sync\",\"public\":false,\"files\":{"
+            String createBody = "{\"description\":\"FluxLine Quota Sync\",\"public\":false,\"files\":{"
                 + Json.quote(GIST_FILE) + ":{\"content\":" + Json.quote(init) + "}}}";
             RawReply created = send(open, "POST", apiBase + "/gists", token, "application/json", createBody, null);
             if (created.status == 401 || created.status == 403)

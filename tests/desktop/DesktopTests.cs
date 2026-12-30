@@ -10,7 +10,7 @@ using System.Windows.Automation;
 using System.Windows.Media;
 using System.Drawing.Imaging;
 
-namespace Laniakea {
+namespace FluxLine {
     internal static class DesktopTests {
         [System.Runtime.InteropServices.DllImport("user32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode)]
         static extern uint PrivateExtractIcons(string file,int start,int w,int h,out IntPtr icon,out uint id,uint count,uint flags);
@@ -24,8 +24,8 @@ namespace Laniakea {
             finally{DestroyIcon(ptr);}
         }
         public static void Run(string dest,string root){
-            const string newPath=@"C:\Some Folder\Laniakea-3.6.9-win-x64.exe";
-            foreach(string previous in new[]{@"C:\Test Run\Laniakea-Portable.exe",@"D:\版本\Laniakea-3.6.8-win-x64.exe"}){
+            const string newPath=@"C:\Some Folder\FluxLine-1.0.0-win-x64.exe";
+            foreach(string previous in new[]{@"C:\Test Run\FluxLine-Portable.exe",@"D:\版本\FluxLine-1.0.1-win-x64.exe"}){
                 string value="\""+previous+"\" --startup";
                 var entry=new LoginStart(newPath,()=>value,x=>value=x);
                 if(!entry.Moved||entry.Enabled)throw new Exception("Previous release registration");
@@ -35,7 +35,7 @@ namespace Laniakea {
                 if(value!=null)throw new Exception("Current startup removal");
             }
             foreach(string other in new[]{"\"C:\\Test\\Laniakea-3.5.8-win-x64.exe\" --startup",
-                "\"C:\\Test\\Laniakea-Portable.exe\" --startup --other","\"C:\\Other.exe\" --startup"}){
+                "\"C:\\Test\\FluxLine-Portable.exe\" --startup --other","\"C:\\Other.exe\" --startup"}){
                 string value=other;
                 var entry=new LoginStart(newPath,()=>value,x=>value=x);
                 if(entry.Moved)throw new Exception("Unrelated command");
@@ -72,7 +72,7 @@ namespace Laniakea {
         }
         public static async Task Buttons(Panel popup){
             string fakeValue=null;
-            string exe=@"F:\Test Run\Laniakea-Portable.exe";
+            string exe=@"F:\Test Run\FluxLine-Portable.exe";
             popup.Login=new LoginStart(exe,()=>fakeValue,value=>fakeValue=value);
             popup.Navigate(0);
             popup.UpdateLayout();

@@ -3,7 +3,7 @@ using System.Drawing;
 using Microsoft.Win32;
 using Forms=System.Windows.Forms;
 
-namespace Laniakea {
+namespace FluxLine {
     internal struct DesktopTheme {
         const string Personalize=@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize";
         internal bool AppDark,ShellDark,Contrast;

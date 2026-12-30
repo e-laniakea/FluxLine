@@ -13,7 +13,7 @@ using System.Windows.Shapes;
 using Forms=System.Windows.Forms;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     // Draggable always-on-top compact floating pill (Option D).
     // Displays live remaining % per enabled platform with zero-click glanceability.
     internal sealed class StripWindow:Window {
@@ -48,7 +48,7 @@ namespace Laniakea {
             stopShape.Freeze();
 
             SetTheme(true,false);
-            Title="Laniakea 悬浮条";
+            Title="FluxLine 悬浮条";
             ShowInTaskbar=false;
             Topmost=true;
             ResizeMode=ResizeMode.NoResize;
@@ -209,7 +209,7 @@ namespace Laniakea {
             }
 
             if(items.Count==0){
-                row.Children.Add(new TextBlock{Text="Laniakea",FontSize=12,FontWeight=FontWeights.SemiBold,
+                row.Children.Add(new TextBlock{Text="FluxLine",FontSize=12,FontWeight=FontWeights.SemiBold,
                     Foreground=B("sub"),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(2,0,4,0)});
             }else{
                 for(int i=0;i<items.Count;i++){

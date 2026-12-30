@@ -3,10 +3,10 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
-using static Laniakea.PanelTone;
+using static FluxLine.PanelTone;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     internal sealed partial class Panel {
         internal Action ClaudeRefresh;
         internal bool ClaudeBusy;

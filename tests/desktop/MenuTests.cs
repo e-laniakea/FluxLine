@@ -4,7 +4,7 @@ using System.Drawing.Imaging;
 using System.IO;
 using System.Windows.Forms;
 
-namespace Laniakea {
+namespace FluxLine {
     internal static class MenuTests {
         internal static void Run(string dest){
             var mixed=DesktopTheme.Resolve(1,0,false,false,20);

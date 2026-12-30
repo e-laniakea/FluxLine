@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.laniakea.dashboard" android:versionCode="30619" android:versionName="3.6.19">
+    package="com.fluxline.dashboard" android:versionCode="10000" android:versionName="1.0.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
@@ -8,7 +8,7 @@
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
-    <application android:label="Laniakea" android:icon="@drawable/icon"
+    <application android:label="FluxLine" android:icon="@drawable/icon"
         android:allowBackup="false" android:fullBackupContent="false"
         android:dataExtractionRules="@xml/extraction_rules"
         android:usesCleartextTraffic="false" android:theme="@style/Quota">

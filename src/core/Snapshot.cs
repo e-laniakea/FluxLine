@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Linq;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     internal sealed class Reading {
         internal string Text="—", Unit="", Hint="等待检查", Reason="";
         internal bool Old,Valid;

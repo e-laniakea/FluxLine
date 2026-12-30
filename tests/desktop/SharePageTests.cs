@@ -3,7 +3,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     internal static class SharePageTests {
         static void Check(bool valid,string name){
             if(!valid)throw new Exception("Read-only dashboard: "+name);
@@ -63,7 +63,7 @@ namespace Laniakea {
             string Render(Sources choices,long elapsed=0)=>
                 SharePage.Render(new Snapshot(raw,now+elapsed),choices);
             string all=Render(Sources.All);
-            Check(all.Contains("<meta name=\"application-name\" content=\"Laniakea\">")&&
+            Check(all.Contains("<meta name=\"application-name\" content=\"FluxLine\">")&&
                 all.Contains("云端快照"),"Android marker and cloud snapshot mode");
             Check(!all.Contains(hidden)&&!all.Contains("privatelabel")&&!all.Contains("example.invalid")&&
                 !Regex.IsMatch(all,@"<(script|form|link|img|iframe|object|embed|input)\b|\b(href|src)\s*=|url\(",RegexOptions.IgnoreCase),

@@ -7,7 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     internal static class CloudTests {
         static int FreePort(){
             var l=new TcpListener(IPAddress.Loopback,0);
@@ -23,7 +23,7 @@ namespace Laniakea {
                 throw new Exception("GitHub DPAPI roundtrip failed");
             if(!GitHubSyncConfig.ParseQuickLink(cfg.Link,out var gid,out var tok)||gid!=gistId||tok!=token)
                 throw new Exception("Quick link parse failed");
-            if(!GitHubSyncConfig.ParseQuickLink("laniakea-gh://"+gistId+"."+token,out gid,out tok)||gid!=gistId||tok!=token)
+            if(!GitHubSyncConfig.ParseQuickLink("fluxline-gh://"+gistId+"."+token,out gid,out tok)||gid!=gistId||tok!=token)
                 throw new Exception("URI quick link parse failed");
             foreach(var bad in new[]{"http://example.com/#gh="+gistId+"."+token,"https://example.com/#gh=short.tok","not-a-link"}){
                 if(GitHubSyncConfig.ParseQuickLink(bad,out _,out _))throw new Exception("Accepted invalid quick link");
@@ -117,7 +117,7 @@ namespace Laniakea {
                     var connected=GitHubTransport.Connect(token,CancellationToken.None).GetAwaiter().GetResult();
                     if(connected.User!="e-laniakea"||connected.GistId!=gistId)throw new Exception("GitHub connect mismatch");
                     var r1=GitHubTransport.Sync(connected,false,new D{["html"]=html,["busy"]=false},"",CancellationToken.None).GetAwaiter().GetResult();
-                    if(r1.UpdatedAt<=0||!r1.Html.Contains("Laniakea"))throw new Exception("GitHub sync upload failed");
+                    if(r1.UpdatedAt<=0||!r1.Html.Contains("FluxLine"))throw new Exception("GitHub sync upload failed");
                     var r2=GitHubTransport.Sync(connected,false,new D{["busy"]=false},r1.ETag,CancellationToken.None).GetAwaiter().GetResult();
                     if(!r2.NotModified)throw new Exception("Expected ETag 304 NotModified");
                     // Simulate phone requesting remote refresh while PC is idle.

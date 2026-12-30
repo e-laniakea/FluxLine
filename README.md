@@ -1,10 +1,10 @@
 <div align="center">
 
-<img src="src/assets/star.png" width="56" alt="Laniakea" />
+<img src="src/assets/star.png" width="56" alt="FluxLine" />
 
-# Laniakea
+# FluxLine
 
-**轻量原生 Windows AI 额度托盘看板**
+**轻量原生 Windows AI 额度托盘看板（v1.0.0）**
 
 一屏掌握 **Claude Code**、**ChatGPT / Codex**、**Google**、**Antigravity** 与 **OpenAI API 赠金** 剩余配额  
 通过 **GitHub 私有 Gist** 零部署同步至 **Android APK** 与 **iPhone Safari PWA**
@@ -58,14 +58,14 @@
 - **三套风格 + 深浅自适应**：顶栏一键切换「焦点看板 / 控制中心 / 精密星环」，克制单色语义体系，仅偏快或低额窗口亮起提醒。
 - **统一剩余 % + 节奏预判**：全平台统一展示剩余百分比与 **Pace 时间基准标线**，实时提示预计耗尽时间。
 - **常驻悬浮条与系统提醒**：支持可拖动桌面迷你悬浮条、托盘低额红/黄点，以及 Windows 低额预警与满血重置通知。
-- **GitHub 账号零部署手机同步**：无需服务器或 Cloudflare，登录同一 GitHub 账号即可通过私有 Gist 同步至 **Android（111 KB 原生 APK）** 与 **iPhone（Safari PWA）**，支持 5G 查看与远程触发电脑刷新。
+- **GitHub 账号零部署手机同步**：无需服务器或 Cloudflare，登录同一 GitHub 账号即可通过私有 Gist 同步至 **Android（~120 KB 原生 APK）** 与 **iPhone（Safari PWA）**，支持 5G 查看与远程触发电脑刷新。
 
 ---
 
 ### 快速开始
 
-1. **Windows 电脑**：从 [Releases](https://github.com/e-laniakea/Laniakea/releases/latest) 下载 `Laniakea-3.6.19-win-x64.exe` 双击运行。
-2. **手机同步（可选）**：在电脑托盘点击 **「手机同步」** 登录 GitHub；Android 安装 `Laniakea-3.6.19-Android.apk` 点「使用 GitHub 一键登录」（或扫码），iPhone 直接相机扫码在 Safari 中「添加到主屏幕」即可（详见 [手机同步指南](docs/MOBILE.md)）。
+1. **Windows 电脑**：从 [Releases](https://github.com/e-laniakea/Laniakea/releases/latest) 下载 `FluxLine-1.0.0-win-x64.exe` 双击运行。
+2. **手机同步（可选）**：在电脑托盘点击 **「手机同步」** 登录 GitHub；Android 安装 `FluxLine-1.0.0-Android.apk` 点「使用 GitHub 一键登录」（或扫码），iPhone 直接相机扫码在 Safari 中「添加到主屏幕」即可（详见 [手机同步指南](docs/MOBILE.md)）。
 
 ### 支持的数据来源
 
@@ -82,15 +82,15 @@
 ### 目录结构
 
 ```text
-Laniakea/
+FluxLine/
 ├── src/
 │   ├── app/          # Windows 托盘、WPF 面板、三套风格与 GitHub Gist 同步
 │   ├── core/         # 数据模型、Claude/Codex/Agy 客户端、存储与预警
 │   ├── readers/      # 隔离无头浏览器页面读取脚本
 │   ├── assets/       # 应用图标资源
-│   ├── Laniakea.csproj
+│   ├── FluxLine.csproj
 │   └── app.manifest
-├── android/          # Android 原生客户端 (Java · 111 KB APK)
+├── android/          # Android 原生客户端 (Java · ~120 KB APK)
 ├── mobile/           # Apple / iPhone Safari 零部署 PWA
 ├── scripts/          # 构建与图标生成脚本
 ├── tests/            # 桌面端 C#、页面读取脚本与 iOS PWA 自动化测试

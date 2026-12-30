@@ -5,7 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     internal sealed class TrialServices {
         sealed class Session:IQuotaSession {
             readonly TrialServices owner;

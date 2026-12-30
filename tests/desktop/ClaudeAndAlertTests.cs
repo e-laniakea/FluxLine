@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     internal static class ClaudeAndAlertTests {
         static void Assert(bool ok,string msg){if(!ok)throw new Exception("Claude/Alerts: "+msg);}
 

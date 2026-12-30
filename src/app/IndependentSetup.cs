@@ -1,7 +1,7 @@
 using System;
 using System.Threading.Tasks;
 
-namespace Laniakea {
+namespace FluxLine {
     internal sealed partial class Tray {
         bool SigningIn;
 

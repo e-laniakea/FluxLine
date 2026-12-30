@@ -9,7 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     internal sealed class ClaudeException:Exception {
         internal readonly string Code;
         internal readonly int RetryAfterSec;
@@ -136,7 +136,7 @@ namespace Laniakea {
             var req=(HttpWebRequest)WebRequest.Create(Endpoint);
             req.Method="GET";
             req.Accept="application/json";
-            req.UserAgent="Laniakea/3.6.19";
+            req.UserAgent="FluxLine/1.0.0";
             req.Headers[HttpRequestHeader.Authorization]="Bearer "+token;
             req.Headers["anthropic-beta"]=BetaHeader;
             req.AllowAutoRedirect=false;

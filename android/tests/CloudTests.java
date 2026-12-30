@@ -1,4 +1,4 @@
-package com.laniakea.dashboard;
+package com.fluxline.dashboard;
 
 import java.io.*;
 import java.net.*;
@@ -55,14 +55,14 @@ public final class CloudTests {
             + ",\"result\":" + Cloud.Json.quote(result)
             + ",\"html\":" + Cloud.Json.quote(html) + "}";
         return "{\"id\":" + Cloud.Json.quote(GIST_ID)
-            + ",\"files\":{\"laniakea-sync.json\":{\"content\":" + Cloud.Json.quote(inner) + "}}}";
+            + ",\"files\":{\"fluxline-sync.json\":{\"content\":" + Cloud.Json.quote(inner) + "}}}";
     }
 
     public static void main(String[] args) throws Exception {
         check(Cloud.validToken(TOKEN), "valid token");
         check(Cloud.validGistId(GIST_ID), "valid gist id");
         check(Cloud.validQuickLink(LINK), "valid quick link");
-        check(Cloud.validQuickLink("laniakea-gh://" + GIST_ID + "." + TOKEN), "valid custom scheme");
+        check(Cloud.validQuickLink("fluxline-gh://" + GIST_ID + "." + TOKEN), "valid custom scheme");
         for (String bad : new String[]{null, "", "short", "http://example.com/#gh=" + GIST_ID + "." + TOKEN, "has space"}) {
             check(!Cloud.validQuickLink(bad), "rejected bad link: " + bad);
         }
@@ -82,7 +82,7 @@ public final class CloudTests {
             Mock m;
             if ("/user".equals(path)) m = new Mock(url, 200, "{\"login\":\"e-laniakea\"}", "");
             else if ("/gists".equals(path))
-                m = new Mock(url, 200, "[{\"id\":\"" + GIST_ID + "\",\"files\":{\"laniakea-sync.json\":{}}}]", "");
+                m = new Mock(url, 200, "[{\"id\":\"" + GIST_ID + "\",\"files\":{\"fluxline-sync.json\":{}}}]", "");
             else m = new Mock(url, 404, "{}", "");
             seen.add(m);
             return m;

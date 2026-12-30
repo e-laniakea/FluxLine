@@ -1,4 +1,4 @@
-package com.laniakea.dashboard;
+package com.fluxline.dashboard;
 
 import com.google.zxing.BinaryBitmap;
 import com.google.zxing.DecodeHintType;

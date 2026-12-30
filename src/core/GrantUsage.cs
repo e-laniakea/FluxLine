@@ -8,7 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     // Only day-precision dates and integer US cents cross the cache boundary.
     internal sealed class GrantUsage {
         static readonly string[] States={"ok","invalid","network","timeout","login","noBilling","noBrowser","closed","unavailable","changed"};

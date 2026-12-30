@@ -1,4 +1,4 @@
-package com.laniakea.dashboard;
+package com.fluxline.dashboard;
 
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -309,7 +309,7 @@ public final class MainActivity extends Activity {
         h.addView(mark, px(30), px(30));
         LinearLayout titles = stack();
         titles.setPadding(px(10), 0, 0, 0);
-        TextView name = label("Laniakea", 18, text, true);
+        TextView name = label("FluxLine", 18, text, true);
         name.setSingleLine();
         titles.addView(name);
         if (user != null && !user.isEmpty()) {
@@ -343,7 +343,7 @@ public final class MainActivity extends Activity {
         mark.setImageResource(R.drawable.icon);
         mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         outer.addView(mark, px(64), px(64));
-        TextView name = label("Laniakea", 26, text, true);
+        TextView name = label("FluxLine", 26, text, true);
         name.setGravity(Gravity.CENTER);
         outer.addView(name, line(14, 0));
         return outer;

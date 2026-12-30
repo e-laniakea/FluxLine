@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using D = System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea
+namespace FluxLine
 {
     // Accept only named metrics. Neither raw browser text nor free-form labels
     // are returned. A balance without a denominator is not a utilization rate.

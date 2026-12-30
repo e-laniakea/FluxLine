@@ -1,4 +1,4 @@
-package com.laniakea.dashboard;
+package com.fluxline.dashboard;
 
 import android.security.keystore.KeyGenParameterSpec;
 import android.security.keystore.KeyProperties;
@@ -16,7 +16,7 @@ import javax.crypto.spec.GCMParameterSpec;
 /** Stores GitHub sync credentials under this app's non-exportable Android Keystore AES-256-GCM key. */
 final class Pairing {
     private static final String STORE = "AndroidKeyStore";
-    private static final String ALIAS = "com.laniakea.dashboard.github.v2";
+    private static final String ALIAS = "com.fluxline.dashboard.github.v1";
     private static final String MODE = "AES/GCM/NoPadding";
 
     private static SecretKey key(boolean allowCreate) throws GeneralSecurityException, IOException {

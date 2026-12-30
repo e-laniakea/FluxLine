@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     // One application-owned, headless Chrome per batch, multiplexed across up to
     // several background tabs over one anonymous CDP pipe. Never connect to a
     // listening endpoint, find a running browser or operate on a numeric PID.
@@ -41,7 +41,7 @@ namespace Laniakea {
                  !File.Exists(executable)||(File.GetAttributes(executable)&FileAttributes.ReparsePoint)!=0)
                 throw new IOException("未找到可用的 Chrome 程序");
             if(!Local(profileDirectory)||!Directory.Exists(profileDirectory)||
-                Path.GetFileName(profileDirectory)!="LaniakeaQuotaProfile")
+                Path.GetFileName(profileDirectory)!="FluxLineQuotaProfile")
                 throw new IOException("需要独立额度目录");
             for(var d=new DirectoryInfo(profileDirectory);d!=null;d=d.Parent){
                 if((d.Attributes&FileAttributes.ReparsePoint)!=0||d.Name.Equals("User Data",StringComparison.OrdinalIgnoreCase))
@@ -57,7 +57,7 @@ namespace Laniakea {
                     replies.ClientSafePipeHandle.DangerousGetHandle(),out job);
                 commands.DisposeLocalCopyOfClientHandle();
                 replies.DisposeLocalCopyOfClientHandle();
-                reader=new Thread(ReadLoop){IsBackground=true,Name="LaniakeaChromePipe"};
+                reader=new Thread(ReadLoop){IsBackground=true,Name="FluxLineChromePipe"};
                 reader.Start();
             }catch{
                 Dispose();

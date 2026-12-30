@@ -3,7 +3,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 
-namespace Laniakea {
+namespace FluxLine {
     internal static class ThemeIconTests {
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern bool DrawIconEx(IntPtr dc,int x,int y,IntPtr icon,int width,int height,int frame,IntPtr flicker,int flags);

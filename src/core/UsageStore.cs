@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using D = System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea
+namespace FluxLine
 {
     // Copy-on-write projections. Each source replaces only its own section; a
     // previously published dictionary must not be modified by a later update.
@@ -129,7 +129,7 @@ namespace Laniakea
         static long Time(D d,string key) {
             if(key=="resetAt" && !d.ContainsKey(key)) return 0;
             double n=Number(d,key);
-            if(n>253402300799999d || n!=Math.Floor(n) || (key=="at" && (n==0||n>Laniakea.Snapshot.Clock+60000)))
+            if(n>253402300799999d || n!=Math.Floor(n) || (key=="at" && (n==0||n>FluxLine.Snapshot.Clock+60000)))
                 throw new ArgumentException("记录时间无效。");
             return (long)n;
         }
@@ -426,7 +426,7 @@ namespace Laniakea
                 if(previous!=null&&report.Stop=="noBrowser"&&report.Attempted==1&&report.Parsed==0)
                     KeepWebHistory(next,previous);
                 next["webReport"]=report.Save();
-                if(report.Refreshed){next["lastRun"]=Laniakea.Snapshot.Clock;next["backgroundRun"]=true;}
+                if(report.Refreshed){next["lastRun"]=FluxLine.Snapshot.Clock;next["backgroundRun"]=true;}
                 Write(next);
             }
         }

@@ -1,10 +1,10 @@
 # Use the application's procedural renderer for every icon size.
 $ErrorActionPreference = 'Stop'
 $project=Split-Path -Parent $PSScriptRoot
-if (-not ('Laniakea.IconPack' -as [type])) {
+if (-not ('FluxLine.IconPack' -as [type])) {
     $renderer=[IO.File]::ReadAllText((Join-Path $project 'src\app\ThemeIcon.cs'))
     $pack=@'
-namespace Laniakea {
+namespace FluxLine {
     using System;
     using System.Drawing.Imaging;
     using System.IO;
@@ -48,4 +48,4 @@ namespace Laniakea {
 }
 $assetsDir = Join-Path $project 'src\assets'
 $androidIcon = Join-Path $project 'android\res\drawable-nodpi\icon.png'
-[Laniakea.IconPack]::Build($assetsDir,$androidIcon)
+[FluxLine.IconPack]::Build($assetsDir,$androidIcon)

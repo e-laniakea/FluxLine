@@ -8,11 +8,11 @@ using System.Threading;
 using System.Threading.Tasks;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     internal sealed class GitHubSyncConfig {
         internal const string FileName="github-sync-v1.dpapi";
-        internal const string GistFileName="laniakea-sync.json";
-        internal const string GistDescription="Laniakea Quota Sync";
+        internal const string GistFileName="fluxline-sync.json";
+        internal const string GistDescription="FluxLine Quota Sync";
         internal const string DefaultPwaOrigin="https://e-laniakea.github.io/Laniakea";
         internal readonly string Token,User,GistId,PwaOrigin;
         internal string Link=>PwaOrigin.TrimEnd('/')+"/#gh="+GistId+"."+Token;
@@ -32,7 +32,7 @@ namespace Laniakea {
             gistId=token="";
             if(string.IsNullOrWhiteSpace(input)||input.Length>420)return false;
             string s=input.Trim();
-            var m=Regex.Match(s,@"(?:\Ahttps://[^#\s]+#gh=|\Alaniakea-gh://)([A-Za-z0-9]{16,64})\.([A-Za-z0-9_]{20,255})\z");
+            var m=Regex.Match(s,@"(?:\Ahttps://[^#\s]+#gh=|\A(?:fluxline|laniakea)-gh://)([A-Za-z0-9]{16,64})\.([A-Za-z0-9_]{20,255})\z");
             if(!m.Success)return false;
             gistId=m.Groups[1].Value;token=m.Groups[2].Value;
             return ValidGistId(gistId)&&ValidToken(token);
@@ -97,14 +97,15 @@ namespace Laniakea {
 
     internal static class GitHubTransport {
         // Public GitHub OAuth App Client ID (Device Flow enabled, no client secret).
-        // Can be overridden via LANIAKEA_GITHUB_CLIENT_ID environment variable.
+        // Can be overridden via FLUXLINE_GITHUB_CLIENT_ID environment variable.
         internal const string OAuthClientId="Ov23liGxDYJhtHkHdnl7";
-        internal const string TokenCreateUrl="https://github.com/settings/tokens/new?scopes=gist&description=Laniakea-Sync";
+        internal const string TokenCreateUrl="https://github.com/settings/tokens/new?scopes=gist&description=FluxLine-Sync";
         internal static string ApiBase="https://api.github.com";
         internal static string WebBase="https://github.com";
         internal static string ActiveClientId{
             get{
-                string env=Environment.GetEnvironmentVariable("LANIAKEA_GITHUB_CLIENT_ID");
+                string env=Environment.GetEnvironmentVariable("FLUXLINE_GITHUB_CLIENT_ID")
+                    ??Environment.GetEnvironmentVariable("LANIAKEA_GITHUB_CLIENT_ID");
                 if(!string.IsNullOrWhiteSpace(env))return env.Trim();
                 return OAuthClientId;
             }
@@ -158,7 +159,7 @@ namespace Laniakea {
             bool webOAuth=url.StartsWith(WebBase.TrimEnd('/')+"/login/",StringComparison.OrdinalIgnoreCase);
             var req=(HttpWebRequest)WebRequest.Create(url);
             req.Method=method;
-            req.UserAgent="Laniakea/3.6.19";
+            req.UserAgent="FluxLine/1.0.0";
             req.Accept=webOAuth?"application/json":"application/vnd.github+json";
             if(!webOAuth)req.Headers["X-GitHub-Api-Version"]="2022-11-28";
             if(!string.IsNullOrEmpty(token))req.Headers[HttpRequestHeader.Authorization]="Bearer "+token;

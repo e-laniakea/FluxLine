@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     [Flags]
     internal enum Sources {
         None=0, Codex=1, Google=2, Agy=4, Grants=8, Claude=16,

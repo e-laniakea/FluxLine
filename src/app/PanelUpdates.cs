@@ -4,9 +4,9 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using static Laniakea.PanelTone;
+using static FluxLine.PanelTone;
 
-namespace Laniakea {
+namespace FluxLine {
     internal sealed partial class Panel {
         int sectionIndex;
         string layoutKey="",headerKey="";

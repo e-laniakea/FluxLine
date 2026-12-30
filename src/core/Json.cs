@@ -7,7 +7,7 @@ using System.Globalization;
 using System.Web.Script.Serialization;
 using D = System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea
+namespace FluxLine
 {
     internal static class J
     {

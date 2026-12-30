@@ -6,7 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea
+namespace FluxLine
 {
     // Commands contain a fixed quota page ID and a fresh request ID, never a URL or a script.
     internal sealed class BrowserMeter

@@ -2,7 +2,7 @@ name: Verify and package
 on:
   push:
     branches: ['**']
-    tags: ['v3.6.*']
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -25,7 +25,7 @@ jobs:
         shell: powershell
         run: |
           $v = (Get-Content -Encoding UTF8 -Raw -LiteralPath package.json | ConvertFrom-Json).version
-          if ($v -cnotmatch '\A3\.6\.(0|[1-9][0-9]{0,4})\z') { throw 'Unexpected version' }
+          if ($v -cnotmatch '\A[0-9]+\.[0-9]+\.[0-9]+\z') { throw 'Unexpected version' }
           if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -cne "v$v") {
             throw 'Tag and package version must agree'
           }
@@ -52,17 +52,17 @@ jobs:
         shell: powershell
         run: |
           $v = (Get-Content -Encoding UTF8 -Raw -LiteralPath package.json | ConvertFrom-Json).version
-          $exe = "release\Laniakea-$v-win-x64.exe"
+          $exe = "release\FluxLine-$v-win-x64.exe"
           $hash = (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash
-          [IO.File]::WriteAllLines("release\Laniakea-$v-win-x64.exe.sha256", [string[]]@("$hash  Laniakea-$v-win-x64.exe"), [Text.Encoding]::ASCII)
+          [IO.File]::WriteAllLines("release\FluxLine-$v-win-x64.exe.sha256", [string[]]@("$hash  FluxLine-$v-win-x64.exe"), [Text.Encoding]::ASCII)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-portable
           if-no-files-found: error
           retention-days: 7
           path: |
-            release/Laniakea-*-win-x64.exe
-            release/Laniakea-*-win-x64.exe.sha256
+            release/FluxLine-*-win-x64.exe
+            release/FluxLine-*-win-x64.exe.sha256
 
   publish:
     if: github.event_name == 'push' && github.ref_type == 'tag'
@@ -84,9 +84,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REF_NAME" =~ ^v3\.6\.[0-9]{1,5}$ ]]
-          prefix="Laniakea-${GITHUB_REF_NAME#v}"
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          prefix="FluxLine-${GITHUB_REF_NAME#v}"
           sha256sum --check --strict "$prefix-win-x64.exe.sha256"
-          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Laniakea $GITHUB_REF_NAME" \
-            --notes 'Windows 单文件免安装版，支持 GitHub 私有 Gist 零部署手机同步（Android APK / iPhone Safari PWA）。' \
-            "$prefix-win-x64.exe" "$prefix-win-x64.exe.sha256"
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "FluxLine $GITHUB_REF_NAME" \
+              --notes 'Windows 单文件免安装版，支持 GitHub 私有 Gist 零部署手机同步（Android APK / iPhone Safari PWA）。' \
+              "$prefix-win-x64.exe" "$prefix-win-x64.exe.sha256"
+          fi

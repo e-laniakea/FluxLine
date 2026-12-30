@@ -1,7 +1,7 @@
 {
-  "name": "laniakea-tray",
+  "name": "fluxline-tray",
   "private": true,
-  "version": "3.6.19",
+  "version": "1.0.0",
   "scripts": {
     "test": "node scripts/build.cjs --test",
     "test:mobile": "node tests/mobile/pwa-test.cjs",

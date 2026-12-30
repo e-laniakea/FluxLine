@@ -8,7 +8,7 @@ using App=System.Windows.Application;
 using Forms=System.Windows.Forms;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     // Dependencies are replaceable for the isolated window tests. Production
     // never accepts a caller-provided executable, browser route or command.
     internal sealed class TrayServices {
@@ -323,8 +323,8 @@ namespace Laniakea {
                 }
             }
             string text;
-            if(parts.Count>0)text=(busy?"Laniakea · 刷新中 · ":"Laniakea · ")+string.Join(" · ",parts);
-            else text="Laniakea 3.6 · "+(busy?"正在刷新":"单击查看剩余额度");
+            if(parts.Count>0)text=(busy?"FluxLine · 刷新中 · ":"FluxLine · ")+string.Join(" · ",parts);
+            else text="FluxLine 1.0 · "+(busy?"正在刷新":"单击查看剩余额度");
             // .NET Framework NotifyIcon.Text strictly rejects strings >= 64 chars.
             return text.Length>63?text.Substring(0,63):text;
         }

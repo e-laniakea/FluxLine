@@ -5,7 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     internal static class BrowserMeterTests {
         internal static void Run(string root){
             var folder=Directory.CreateDirectory(Path.Combine(root,"chrome")).FullName;

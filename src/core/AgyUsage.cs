@@ -11,7 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using D = System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea
+namespace FluxLine
 {
     // Only the supported CLI interface is used. No account files, login automation,
     // prompt execution, shell, or raw output in the public API.

@@ -19,9 +19,9 @@ const GIST_ID = '0123456789abcdef0123456789abcdef';
 const USER = 'e-laniakea';
 
 function loadSampleHtml() {
-  const demo = path.join(checksDir, 'Laniakea-demo.html');
+  const demo = path.join(checksDir, 'FluxLine-demo.html');
   if (fs.existsSync(demo)) return fs.readFileSync(demo, 'utf8');
-  return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="application-name" content="Laniakea"><title>Laniakea</title></head><body><div class="wrap"><article><h2>Claude</h2><p>5h 剩余 36%</p></article></div></body></html>';
+  return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="application-name" content="FluxLine"><title>FluxLine</title></head><body><div class="wrap"><article><h2>Claude</h2><p>5h 剩余 36%</p></article></div></body></html>';
 }
 
 function startMockServer() {
@@ -71,7 +71,7 @@ function startMockServer() {
       }
       if (req.method === 'GET' && u.pathname === '/gists') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify([{ id: GIST_ID, files: { 'laniakea-sync.json': { filename: 'laniakea-sync.json' } } }]));
+        res.end(JSON.stringify([{ id: GIST_ID, files: { 'fluxline-sync.json': { filename: 'fluxline-sync.json' } } }]));
         return;
       }
       if (req.method === 'GET' && u.pathname === '/gists/' + GIST_ID) {
@@ -81,7 +81,7 @@ function startMockServer() {
           return;
         }
         res.writeHead(200, { 'Content-Type': 'application/json', ETag: etag });
-        res.end(JSON.stringify({ id: GIST_ID, files: { 'laniakea-sync.json': { content: gistContent } } }));
+        res.end(JSON.stringify({ id: GIST_ID, files: { 'fluxline-sync.json': { content: gistContent } } }));
         return;
       }
       if (req.method === 'PATCH' && u.pathname === '/gists/' + GIST_ID) {
@@ -89,13 +89,13 @@ function startMockServer() {
         req.on('data', c => body += c);
         req.on('end', () => {
           const parsed = JSON.parse(body);
-          gistContent = parsed.files['laniakea-sync.json'].content;
+          gistContent = parsed.files['fluxline-sync.json'].content;
           const inner = JSON.parse(gistContent);
           lastRequested = inner.requested || 0;
           patchCount++;
           version++;
           res.writeHead(200, { 'Content-Type': 'application/json', ETag: `"v${version}"` });
-          res.end(JSON.stringify({ id: GIST_ID, files: { 'laniakea-sync.json': { content: gistContent } } }));
+          res.end(JSON.stringify({ id: GIST_ID, files: { 'fluxline-sync.json': { content: gistContent } } }));
         });
         return;
       }
@@ -195,7 +195,7 @@ async function main() {
   }
 
   const mock = await startMockServer();
-  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'laniakea-iphone-'));
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'fluxline-iphone-'));
   const dbgPort = 19222 + Math.floor(Math.random() * 500);
   const proc = cp.spawn(chrome, [
     '--headless=new', '--no-sandbox', '--disable-gpu', '--disable-extensions',

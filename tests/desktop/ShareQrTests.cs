@@ -2,7 +2,7 @@ using System;
 using System.Security.Cryptography;
 using System.Windows.Media;
 
-namespace Laniakea {
+namespace FluxLine {
     internal static class ShareQrTests {
         // Synthetic reference symbols decoded offline by OpenCV at 4 and 6 pixels/module.
         static void Verify(string address,string expected,int size=33){

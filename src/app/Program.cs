@@ -3,13 +3,13 @@ using System.IO;
 using System.Reflection;
 using System.Threading;
 using App=System.Windows.Application;
-[assembly:AssemblyTitle("Laniakea")]
-[assembly:AssemblyProduct("Laniakea")]
-[assembly:AssemblyDescription("额度看板")]
-[assembly:AssemblyVersion("3.6.19.0")]
-[assembly:AssemblyFileVersion("3.6.19.0")]
+[assembly:AssemblyTitle("FluxLine")]
+[assembly:AssemblyProduct("FluxLine")]
+[assembly:AssemblyDescription("多平台 AI 额度看板")]
+[assembly:AssemblyVersion("1.0.0.0")]
+[assembly:AssemblyFileVersion("1.0.0.0")]
 
-namespace Laniakea {
+namespace FluxLine {
     internal static class Program {
         static bool HasResource(string name){
             using(var s=typeof(Program).Assembly.GetManifestResourceStream(name))return s!=null&&s.Length>0;
@@ -28,17 +28,18 @@ namespace Laniakea {
             if(ProcessElevation.TryRelaunchUnelevated(args))return;
             bool silent=Array.Exists(args,s=>string.Equals(s,"--startup",StringComparison.OrdinalIgnoreCase));
             CleanupLegacyNativeHost();
-            using(var mutex=new Mutex(true,@"Local\Laniakea.Tray.v36",out bool first))
-            using(var show=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\Laniakea.Tray.v36.Show."+LocalRelease.Current,out bool newChannel)){
+            using(var mutex=new Mutex(true,@"Local\FluxLine.Tray.v1",out bool first))
+            using(var show=new EventWaitHandle(false,EventResetMode.AutoReset,@"Local\FluxLine.Tray.v1.Show."+LocalRelease.Current,out bool newChannel)){
                 if(!first){
                     if(silent)return;
                     if(!newChannel)show.Set();
-                    else System.Windows.MessageBox.Show("另一版本的 Laniakea 仍在运行。请右键托盘图标，选择「退出」，再双击这个免安装文件。","Laniakea "+LocalRelease.Current.ToString(3));
+                    else System.Windows.MessageBox.Show("另一版本的 FluxLine 仍在运行。请右键托盘图标，选择「退出」，再双击这个免安装文件。","FluxLine "+LocalRelease.Current.ToString(3));
                     return;
                 }
                 var path=QuotaProfile.DataDir;
                 try{
                     Directory.CreateDirectory(path);
+                    MigrateLegacyData(path);
                     var app=new App{ShutdownMode=System.Windows.ShutdownMode.OnExplicitShutdown};
                     using(var tray=new Tray(path,show)){
                         app.Startup+=(s,e)=>{
@@ -46,8 +47,19 @@ namespace Laniakea {
                         };
                         app.Run();
                     }
-                }catch(Exception err){System.Windows.MessageBox.Show("看板启动失败。\n"+err.Message,"Laniakea");}
+                }catch(Exception err){System.Windows.MessageBox.Show("看板启动失败。\n"+err.Message,"FluxLine");}
             }
+        }
+        static void MigrateLegacyData(string dest){
+            try{
+                if(File.Exists(Path.Combine(dest,"settings.json"))||File.Exists(Path.Combine(dest,GitHubSyncConfig.FileName)))return;
+                string legacy=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Laniakea","3.6");
+                if(!Directory.Exists(legacy))return;
+                foreach(string file in new[]{"settings.json","tray_usage.json",GitHubSyncConfig.FileName}){
+                    string src=Path.Combine(legacy,file),dst=Path.Combine(dest,file);
+                    if(File.Exists(src)&&!File.Exists(dst))File.Copy(src,dst,false);
+                }
+            }catch{}
         }
         static void CleanupLegacyNativeHost(){
             try{

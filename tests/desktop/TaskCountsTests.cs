@@ -2,7 +2,7 @@ using System;
 using System.Linq;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     internal static class TaskCountsTests {
         static D Row(string status,object enabled)=>new D{
             ["schedule_status"]=status,["is_enabled"]=enabled,

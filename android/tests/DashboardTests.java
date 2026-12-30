@@ -1,11 +1,11 @@
-package com.laniakea.dashboard;
+package com.fluxline.dashboard;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 
 public final class DashboardTests {
     static String doc(String body){
         return "<!doctype html><html lang='zh'><head><meta charset='utf-8'>"+Dashboard.MARK+
-        "<title>Laniakea</title></head><body>"+body+"</body></html>";
+        "<title>FluxLine</title></head><body>"+body+"</body></html>";
     }
     static void check(boolean ok,String reason){if(!ok)throw new AssertionError(reason);}
     static String read(String html)throws IOException{

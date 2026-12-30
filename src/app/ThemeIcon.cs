@@ -3,7 +3,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 
-namespace Laniakea {
+namespace FluxLine {
     // Procedural #29 Prism Offset Star renderer feeding the tray, compiled ICO and Android icon.
     // Keep this file compatible with Windows PowerShell 5's C# 5 compiler.
     internal static class ThemeIcon {

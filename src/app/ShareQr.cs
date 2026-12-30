@@ -2,7 +2,7 @@ using System;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace Laniakea {
+namespace FluxLine {
     // Encode locally. The fragment of a cloud pairing URL is a private key.
     // Select the smallest supported symbol so mobile cameras have large modules.
     internal sealed class ShareQr {

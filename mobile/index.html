@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Laniakea">
+  <meta name="apple-mobile-web-app-title" content="FluxLine">
   <meta name="theme-color" content="#12141A" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#F5F6F8" media="(prefers-color-scheme: light)">
   <meta name="referrer" content="no-referrer">
@@ -13,7 +13,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon.png">
   <link rel="icon" type="image/png" href="icon.png">
-  <title>Laniakea</title>
+  <title>FluxLine</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -169,7 +169,7 @@
           <path fill="var(--face)" d="M43.6 22.8 Q45.0 19.0 46.4 22.8 L52.1 38.1 Q53.8 42.9 58.9 43.1 L75.2 43.7 Q79.2 43.9 76.0 46.4 L63.3 56.5 Q59.3 59.6 60.6 64.5 L65.1 80.2 Q66.2 84.1 62.8 81.9 L49.2 72.8 Q45.0 70.0 40.8 72.8 L27.2 81.9 Q23.8 84.1 24.9 80.2 L29.4 64.5 Q30.7 59.6 26.7 56.5 L14.0 46.4 Q10.8 43.9 14.8 43.7 L31.1 43.1 Q36.2 42.9 37.9 38.1 Z"/>
         </svg>
       </div>
-      <h1>Laniakea</h1>
+      <h1>FluxLine</h1>
       <p class="lead">使用同一 GitHub 账号同步电脑端 AI 额度<br>iPhone 添加到主屏幕即享原生全屏体验</p>
 
       <form id="loginForm" class="card" autocomplete="off">
@@ -178,7 +178,7 @@
         <input id="tokenField" class="field" type="password" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false"
                placeholder="ghp_... / github_pat_... 或快捷链接" required>
         <button id="loginBtn" class="btn primary" type="submit">登录并开启同步</button>
-        <a class="btn" href="https://github.com/settings/tokens/new?scopes=gist&description=Laniakea-Sync" target="_blank" rel="noopener noreferrer">去 GitHub 生成仅限 Gist 口令</a>
+        <a class="btn" href="https://github.com/settings/tokens/new?scopes=gist&description=FluxLine-Sync" target="_blank" rel="noopener noreferrer">去 GitHub 生成仅限 Gist 口令</a>
       </form>
       <div id="loginMsg" class="msg" role="status"></div>
       <p class="foot">凭据仅保存在本机浏览器本地存储，直接与 GitHub API 通信，不经过任何第三方服务器。</p>
@@ -195,7 +195,7 @@
           </svg>
         </div>
         <div class="brand-text">
-          <div class="brand-title">Laniakea</div>
+          <div class="brand-title">FluxLine</div>
           <div id="userBadge" class="brand-user">GitHub 同步</div>
         </div>
       </div>
@@ -225,12 +225,12 @@
   <script>
   (() => {
     'use strict';
-    const STORE_KEY = 'laniakea.gh.v2';
-    const CACHE_KEY = 'laniakea.html.v2';
-    const GIST_FILE = 'laniakea-sync.json';
+    const STORE_KEY = 'fluxline.gh.v1';
+    const CACHE_KEY = 'fluxline.html.v1';
+    const GIST_FILE = 'fluxline-sync.json';
     const HEARTBEAT_MS = 10 * 60 * 1000;
     const THROTTLE_MS = 60 * 1000;
-    const MARK = '<meta name="application-name" content="Laniakea">';
+    const MARK = '<meta name="application-name" content="FluxLine">';
     const BAD_TAG = /<\s*(?:base|script|iframe|frame|object|embed|applet|audio|video|form|input|link|source|picture|textarea)\b|<\s*meta\b[^>]*?http-equiv\s*=\s*['"]?\s*(?:refresh|set-cookie)/i;
 
     function resolveApiBase() {
@@ -259,7 +259,7 @@
 
     function parseInput(raw) {
       const s = (raw || '').trim();
-      const m = s.match(/(?:^https:\/\/[^#\s]+#gh=|^laniakea-gh:\/\/|^#?gh=)([A-Za-z0-9]{16,64})\.([A-Za-z0-9_]{20,255})$/);
+      const m = s.match(/(?:^https:\/\/[^#\s]+#gh=|^(?:fluxline|laniakea)-gh:\/\/|^#?gh=)([A-Za-z0-9]{16,64})\.([A-Za-z0-9_]{20,255})$/);
       if (m) return { gistId: m[1], token: m[2] };
       if (validToken(s)) return { gistId: '', token: s };
       return null;
@@ -375,7 +375,7 @@
           token,
           method: 'POST',
           body: JSON.stringify({
-            description: 'Laniakea Quota Sync',
+            description: 'FluxLine Quota Sync',
             public: false,
             files: { [GIST_FILE]: { content: initContent } }
           })
@@ -516,7 +516,7 @@
       appView.classList.remove('hidden');
       const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
       const standalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
-      if (isIOS && !standalone && !localStorage.getItem('laniakea.a2hs.dismissed')) {
+      if (isIOS && !standalone && !localStorage.getItem('fluxline.a2hs.dismissed')) {
         iosHint.classList.remove('hidden');
       }
       try {
@@ -570,7 +570,7 @@
     });
     dismissHint.addEventListener('click', () => {
       iosHint.classList.add('hidden');
-      try { localStorage.setItem('laniakea.a2hs.dismissed', '1'); } catch {}
+      try { localStorage.setItem('fluxline.a2hs.dismissed', '1'); } catch {}
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) clearTimeout(timer);

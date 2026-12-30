@@ -5,7 +5,7 @@ using System.Globalization;
 using System.Text.RegularExpressions;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     // A deliberately small projection of the official app-server responses.
     // Never serialize the account object, conversations, errors, or reset IDs.
     internal static class ChatUsage {

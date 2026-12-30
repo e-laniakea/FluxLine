@@ -2,11 +2,11 @@ using System;
 using System.IO;
 using Microsoft.Win32;
 
-namespace Laniakea {
+namespace FluxLine {
     // Only write our own per-user value after the checkbox is clicked.
     internal sealed class LoginStart {
         const string Key=@"Software\Microsoft\Windows\CurrentVersion\Run";
-        const string Name="Laniakea.Tray.v36";
+        const string Name="FluxLine.Tray";
         readonly string command;
         readonly Func<string> read;
         readonly Action<string> write;
@@ -26,10 +26,10 @@ namespace Laniakea {
             }
         }
         bool Same(string s)=>string.Equals(s,command,StringComparison.OrdinalIgnoreCase);
-        // Only offer a user-initiated repair for an exact Laniakea startup command.
+        // Only offer a user-initiated repair for an exact FluxLine startup command.
         static bool Recognized(string value)=>!string.IsNullOrEmpty(value)&&value.Length<=32767&&
             System.Text.RegularExpressions.Regex.IsMatch(value,
-                @"\A""[A-Za-z]:\\(?:[^""\\\r\n]+\\)*Laniakea-(?:Portable|3\.6\.[0-9]{1,5}-win-x64)\.exe"" --startup\z",
+                @"\A""[A-Za-z]:\\(?:[^""\\\r\n]+\\)*FluxLine-(?:Portable|[0-9]+\.[0-9]+\.[0-9]+-win-x64)\.exe"" --startup\z",
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase|System.Text.RegularExpressions.RegexOptions.CultureInvariant);
         internal bool Moved {
             get{

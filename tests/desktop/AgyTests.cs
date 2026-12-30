@@ -4,7 +4,7 @@ using System.IO;
 using System.Threading;
 using D = System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea
+namespace FluxLine
 {
     internal static class AgyTests
     {

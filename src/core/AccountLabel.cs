@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace Laniakea {
+namespace FluxLine {
     internal static class AccountLabel {
         const RegexOptions IgnoreCase=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
         const string Account=@"Google(?:\s+Account|\s*[账帐帳賬][号號户戶])";

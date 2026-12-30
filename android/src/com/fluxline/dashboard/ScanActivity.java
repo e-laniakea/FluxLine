@@ -1,4 +1,4 @@
-package com.laniakea.dashboard;
+package com.fluxline.dashboard;
 
 import android.Manifest;
 import android.app.Activity;
@@ -91,7 +91,7 @@ public final class ScanActivity extends Activity implements TextureView.SurfaceT
         square.addView(new Corners(), -1, -1);
         square.setOnClickListener(v -> { if (active != null) active.triggerFocus(true); });
 
-        root.addView(text("仅扫描电脑端 Laniakea 3.6.16+ 生成的同步二维码", 12, 0xff9aa2b2), -1, -2);
+        root.addView(text("仅扫描电脑端 FluxLine 1.0+ 生成的同步二维码", 12, 0xff9aa2b2), -1, -2);
         Button cancel = new Button(this, null, android.R.attr.borderlessButtonStyle);
         cancel.setText("返回改用一键登录或口令"); cancel.setTextColor(0xff7dd3fc);
         cancel.setOnClickListener(v -> end(MANUAL, null));
@@ -258,7 +258,7 @@ public final class ScanActivity extends Activity implements TextureView.SurfaceT
             t.setDefaultBufferSize(size.getWidth(), size.getHeight());
             surface = new Surface(t);
             frames = ImageReader.newInstance(size.getWidth(), size.getHeight(), ImageFormat.YUV_420_888, 3);
-            worker = new HandlerThread("Laniakea-QR");
+            worker = new HandlerThread("FluxLine-QR");
             worker.start(); decoder = new Handler(worker.getLooper());
             frames.setOnImageAvailableListener(this::read, decoder);
             manager.openCamera(chosen, this, ui);
@@ -337,7 +337,7 @@ public final class ScanActivity extends Activity implements TextureView.SurfaceT
                 if (active != this || !resumed) return;
                 if (!value.isEmpty()) end(RESULT_OK, value);
                 else {
-                    showHint("二维码不匹配：请确认电脑为 3.6.16+ 并打开「手机同步」", true);
+                    showHint("二维码不匹配：请确认电脑为 FluxLine 1.0+ 并打开「手机同步」", true);
                     ui.removeCallbacks(resetHint);
                     ui.postDelayed(resetHint, 2200);
                 }

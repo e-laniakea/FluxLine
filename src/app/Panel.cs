@@ -14,11 +14,11 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
-using static Laniakea.PanelTone;
+using static FluxLine.PanelTone;
 using Forms=System.Windows.Forms;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     internal enum PanelTone {
         Surface,Card,SubCard,CardBorder,ControlBg,SegmentActive,Hover,Divider,Outline,Ink,Sub,Dim,GaugeRail,
         BarCalm,Accent,Good,Mid,Amber,Danger,HeroWarnBg,HeroWarnBorder,HeroCalmBg,HeroCalmBorder,
@@ -296,7 +296,7 @@ namespace Laniakea {
         internal Panel(){
             body=surfaceBody;
             SetTheme(true,false);
-            Title="Laniakea";ShowInTaskbar=false;Topmost=true;ResizeMode=ResizeMode.NoResize;
+            Title="FluxLine";ShowInTaskbar=false;Topmost=true;ResizeMode=ResizeMode.NoResize;
             WindowStyle=WindowStyle.None;AllowsTransparency=true;Background=Brushes.Transparent;
             Width=PanelWidth;Height=440;FontFamily=new FontFamily("Segoe UI Variable, Segoe UI, Microsoft YaHei UI, Microsoft YaHei");
             UseLayoutRounding=true;SnapsToDevicePixels=true;
@@ -458,7 +458,7 @@ namespace Laniakea {
                 var badge=new Border{
                     Width=28,Height=28,CornerRadius=new CornerRadius(9),
                     Background=B(Card),BorderBrush=B(CardBorder),BorderThickness=new Thickness(1),
-                    Margin=M(0,0,7,0),Child=BrandMark(16),Cursor=Cursors.Hand,ToolTip="Laniakea 总览"
+                    Margin=M(0,0,7,0),Child=BrandMark(16),Cursor=Cursors.Hand,ToolTip="FluxLine 总览"
                 };
                 badge.MouseLeftButtonUp+=(s,e)=>{e.Handled=true;SelectTab("overview");};
                 left.Children.Add(badge);
@@ -490,7 +490,7 @@ namespace Laniakea {
                     Child=BrandMark(15),VerticalAlignment=VerticalAlignment.Center
                 };
                 Put(brand,badge);
-                string title=activeTab=="claude"?"Claude":activeTab=="chatgpt"?"ChatGPT":"Laniakea";
+                string title=activeTab=="claude"?"Claude":activeTab=="chatgpt"?"ChatGPT":"FluxLine";
                 Put(brand,Txt(title,14,Ink,true),1).Margin=M(4,0,0,0);
                 Put(row,brand);
             }

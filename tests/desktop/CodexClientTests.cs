@@ -5,7 +5,7 @@ using System.Linq;
 using System.Text;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     // Only in-memory protocol frames and synthetic measurements. Never start the CLI.
     internal static class CodexClientTests {
         const long At=1700000000000L;

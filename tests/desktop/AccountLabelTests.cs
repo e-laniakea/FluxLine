@@ -1,6 +1,6 @@
 using System;
 
-namespace Laniakea {
+namespace FluxLine {
     internal static class AccountLabelTests {
         static void Expect(string actual,string expected=""){
             if(actual!=expected)throw new Exception("Google display name validation failed");

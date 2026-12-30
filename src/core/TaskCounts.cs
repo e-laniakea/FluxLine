@@ -1,7 +1,7 @@
 using System.Collections;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     internal static class TaskCounts {
         // Check both the MCP envelope and the payload. A partial list does not
         // establish the total, even when the first page contains no active tasks.

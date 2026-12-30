@@ -4,10 +4,10 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using static Laniakea.PanelTone;
+using static FluxLine.PanelTone;
 using D=System.Collections.Generic.Dictionary<string,object>;
 
-namespace Laniakea {
+namespace FluxLine {
     internal sealed partial class Panel {
         internal Action ChatRefresh;
         internal bool ChatBusy;

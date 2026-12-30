@@ -10,7 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 
-namespace Laniakea {
+namespace FluxLine {
     internal static class OnboardingTests {
         static void Assert(bool test,string message){if(!test)throw new Exception(message);}
         internal static int Run(Application app,string parent){
@@ -28,7 +28,7 @@ namespace Laniakea {
                         tray.Start(true,true);
                         panel=app.Windows.OfType<Panel>().Single();
                         string autostart=null;
-                        panel.Login=new LoginStart(@"C:\Test Run\Laniakea-Portable.exe",()=>autostart,value=>autostart=value);
+                        panel.Login=new LoginStart(@"C:\Test Run\FluxLine-Portable.exe",()=>autostart,value=>autostart=value);
                         await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
                         bool Has(string text){
                             panel.UpdateLayout();
@@ -184,7 +184,7 @@ namespace Laniakea {
 
                         panel.ShowSettings();
                         Assert(!Has("确认清空"),"Destructive reset must have its own confirmation");
-                        Click("清空本地数据");Click("确认清空 3.6 数据");
+                        Click("清空本地数据");Click("确认清空本地数据");
                         for(int i=0;i<30&&!Has("欢迎使用");i++)await Task.Delay(60);
                         Assert(Has("欢迎使用")&&!new Preferences(root).Configured,"Incomplete reset");
                         Assert(!File.ReadAllText(Path.Combine(root,"tray_usage.json")).Contains("credits"),"Cleared data came back");

@@ -8,7 +8,7 @@ using System.Windows.Media.Imaging;
 using System.Threading;
 using System.Threading.Tasks;
 using D=System.Collections.Generic.Dictionary<string,object>;
-namespace Laniakea {
+namespace FluxLine {
     internal static class Tests {
         static string SampleDay(long at,int offset)=>DateTimeOffset.FromUnixTimeMilliseconds(at)
             .AddDays(offset).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
@@ -49,7 +49,7 @@ namespace Laniakea {
                 return 0;
             }
             string temp=Path.GetFullPath(Path.GetTempPath());
-            string folderName="laniakea-tray-"+Guid.NewGuid().ToString("N");
+            string folderName="fluxline-tray-"+Guid.NewGuid().ToString("N");
             string root=Path.GetFullPath(Path.Combine(temp,folderName));
             if(!string.Equals(root,Path.Combine(temp,folderName),StringComparison.OrdinalIgnoreCase)||Directory.Exists(root))return 1;
             Directory.CreateDirectory(root);
@@ -113,15 +113,15 @@ namespace Laniakea {
                     snap.Raw["chatgpt"]=SampleChat(snap.Now);
                     snap.Raw["claude"]=SampleClaude(snap.Now);
                     snap.Raw["grants"]=SampleGrants(snap.Now);
-                    File.WriteAllText(Path.Combine(dest,"Laniakea-demo.html"),SharePage.Render(snap,Sources.All)
+                    File.WriteAllText(Path.Combine(dest,"FluxLine-demo.html"),SharePage.Render(snap,Sources.All)
                         .Replace("云端快照","演示数据"));
                 }
                 var p=new Panel();
                 if(args.Contains("--cache")){
                     // Show the installed program's actual startup state, not Check.exe's.
                     const string run=@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run";
-                    string exe=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Laniakea-Portable.exe");
-                    p.Login=new LoginStart(exe,()=>Microsoft.Win32.Registry.GetValue(run,"Laniakea.Tray.v36",null) as string,
+                    string exe=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"FluxLine-Portable.exe");
+                    p.Login=new LoginStart(exe,()=>Microsoft.Win32.Registry.GetValue(run,"FluxLine.Tray",null) as string,
                         _=>{throw new InvalidOperationException("Capture is read only");});
                 }
                 p.SelectTab("google");

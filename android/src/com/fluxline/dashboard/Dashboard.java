@@ -1,4 +1,4 @@
-package com.laniakea.dashboard;
+package com.fluxline.dashboard;
 
 import java.io.*;
 import java.net.*;
@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 // The viewer handles only the static HTML format verified from encrypted cloud payloads.
 final class Dashboard {
     static final int MAX_BYTES = 1024 * 1024;
-    static final String MARK = "<meta name=\"application-name\" content=\"Laniakea\">";
+    static final String MARK = "<meta name=\"application-name\" content=\"FluxLine\">";
     private static final Pattern BAD_TAG = Pattern.compile(
         "<\\s*(?:base|script|iframe|frame|object|embed|applet|audio|video|form|input|link|source|picture|textarea)\\b"
         + "|<\\s*meta\\b[^>]*?http-equiv\\s*=\\s*['\"]?\\s*(?:refresh|set-cookie)",Pattern.CASE_INSENSITIVE);
@@ -42,7 +42,7 @@ final class Dashboard {
         if(html.startsWith("\ufeff")) html = html.substring(1);
         Matcher head = HEAD.matcher(html);
         if(!html.contains(MARK) || !head.find() || BAD_TAG.matcher(html).find())
-            throw new Error("仅支持 Laniakea 云端只读 HTML 看板");
+            throw new Error("仅支持 FluxLine 云端只读 HTML 看板");
         return html.substring(0,head.end()) + POLICY
             + "<style>.wrap>header{display:none!important}.wrap{padding-top:10px!important}</style>"
             + html.substring(head.end());

@@ -6,9 +6,9 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using static Laniakea.PanelTone;
+using static FluxLine.PanelTone;
 
-namespace Laniakea {
+namespace FluxLine {
     internal sealed class SetupInfo {
         internal bool Codex,Agy,Claude,Chrome,Moved,Profile;
         internal static SetupInfo Detect(){
@@ -155,7 +155,7 @@ namespace Laniakea {
                 segPill.Child=sp;
                 Put(top,segPill,1);
             }else{
-                string title=main?"欢迎使用 Laniakea":target==SetupPage.Cloud?"手机同步":
+                string title=main?"欢迎使用 FluxLine":target==SetupPage.Cloud?"手机同步":
                     target==SetupPage.StopSync?"停止手机同步":"清空本地数据";
                 Put(top,Txt(title,14.5,Ink,true),1).Margin=M(2,0,0,0);
             }
@@ -183,13 +183,13 @@ namespace Laniakea {
                 submit=()=>{if(CloudEnabled?.Invoke()==true)CloudSwitch?.Invoke();else SetupView(SetupPage.Home);};
             }else{
                 body.Children.Add(CardGroup(new StackPanel{Margin=M(16,14,16,14),Children={
-                    Txt("确定重置 Laniakea 3.6？",14,Ink,true),
-                    new TextBlock{Text="将停止所有查询，清除本版的额度、账号标记、来源和偏好，移除开机启动项。此操作无法撤销。",
+                    Txt("确定重置 FluxLine？",14,Ink,true),
+                    new TextBlock{Text="将停止所有查询，清除本地额度缓存、账号标记、来源和偏好，移除开机启动项。此操作无法撤销。",
                         Foreground=B(Danger),FontSize=12,TextWrapping=TextWrapping.Wrap,Margin=M(0,8,0,0),LineHeight=19},
                     new TextBlock{Text="不会退出官方账号或删除专用浏览器的登录资料。",
                         Foreground=B(Sub),FontSize=12,TextWrapping=TextWrapping.Wrap,Margin=M(0,6,0,0),LineHeight=19}
                 }}));
-                submit=()=>ResetSettings?.Invoke();apply="确认清空 3.6 数据";back="取消";
+                submit=()=>ResetSettings?.Invoke();apply="确认清空本地数据";back="取消";
             }
 
             feedback=Put(footer,Txt(main&&welcome?"只读查询 · 至少一项就绪即可开始":"",11.5,Dim));

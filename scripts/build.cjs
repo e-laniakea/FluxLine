@@ -10,13 +10,13 @@ const refs=['System','System.Security','System.Core','System.Drawing','System.Wi
     path.join(process.env.WINDIR,'Microsoft.NET','Framework64','v4.0.30319','WPF',name))];
 const test=process.argv.includes('--test');
 fs.mkdirSync('dist',{recursive:true});
-const dest=test?'dist/Check.exe':'dist/Laniakea-Portable.exe';
+const dest=test?'dist/Check.exe':'dist/FluxLine-Portable.exe';
 const files=dir=>fs.readdirSync(dir).filter(f=>f.endsWith('.cs')).sort().map(f=>path.join(dir,f));
 function run(exe,args){const r=cp.spawnSync(exe,args,{stdio:'inherit',windowsHide:true});if(r.error)throw r.error;if(r.status!==0)process.exit(r.status??1);}
 const version=require('../package.json').version;
-const standalone=path.resolve('release','Laniakea-'+version+'-win-x64.exe');
+const standalone=path.resolve('release','FluxLine-'+version+'-win-x64.exe');
 function verifyStandalone(){
-  if(!/^3\.6\.\d+$/.test(version))throw Error('Version mismatch');
+  if(!/^\d+\.\d+\.\d+$/.test(version))throw Error('Version mismatch');
   if(!fs.lstatSync(standalone).isFile()||!fs.readFileSync(standalone).equals(fs.readFileSync(dest)))throw Error('Portable EXE differs from build');
   run(standalone,['--self-check']);
   console.log('OK  self-contained portable EXE: '+standalone);
@@ -30,7 +30,7 @@ function compile(output,runner){
   run(csc,['/nologo','/utf8output','/codepage:65001','/langversion:7.3','/optimize+','/deterministic','/platform:x64',
     '/win32manifest:src/app.manifest','/win32icon:src/assets/icon.ico','/resource:src/assets/icon.ico,icon.ico',
     ...readers.map(name=>'/resource:src/readers/'+name+',readers.'+name),
-    ...(runner?['/target:exe','/main:Laniakea.Tests']:['/target:winexe','/main:Laniakea.Program']),
+    ...(runner?['/target:exe','/main:FluxLine.Tests']:['/target:winexe','/main:FluxLine.Program']),
     '/out:'+output,...refs.map(f=>'/reference:'+f+'.dll'),...files('src/app'),...files('src/core'),...(runner?files('tests/desktop'):[])]);
 }
 compile(dest,test);
