@@ -28,8 +28,12 @@ function Invoke-BuildTool([string]$Program, [string[]]$Arguments) {
     }
 }
 
-$sdkPaths = @($SdkDir, $env:ANDROID_SDK_ROOT, "$env:LOCALAPPDATA\Android\Sdk", 'F:\key_vps\harbor-fold\Toolchain\sdk', "$env:TEMP\nj-trails-build\sdk")
-$jdkPaths = @($JdkDir, 'F:\key_vps\harbor-fold\Toolchain\jdk', "$env:ProgramFiles\Android\Android Studio\jbr", 'C:\Xilinx\Vivado\2022.2\tps\win64\jre11.0.11_9')
+$sdkPaths = @($SdkDir, $env:ANDROID_SDK_ROOT, "$env:LOCALAPPDATA\Android\Sdk")
+$jdkPaths = @($JdkDir, "$env:ProgramFiles\Android\Android Studio\jbr")
+$javaRoot = Join-Path $env:ProgramFiles 'Java'
+if (Test-Path -LiteralPath $javaRoot -PathType Container) {
+    $jdkPaths += @(Get-ChildItem -LiteralPath $javaRoot -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -ExpandProperty FullName)
+}
 $javac = Get-Command javac.exe -ErrorAction SilentlyContinue
 if ($javac) { $jdkPaths += Split-Path -Parent (Split-Path -Parent $javac.Source) }
 $bin = Join-Path (Find-ToolRoot $jdkPaths 'bin\javac.exe') 'bin'
