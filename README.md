@@ -9,7 +9,7 @@
 一屏掌握 **Claude Code**、**ChatGPT / Codex**、**Google**、**Antigravity** 与 **OpenAI API 赠金** 剩余配额  
 通过 **GitHub 私有 Gist** 零部署同步至 **Android APK** 与 **iPhone Safari PWA**
 
-[下载最新版](https://github.com/e-laniakea/FluxLine/releases/latest) · [使用指南](docs/QUICKSTART.md) · [手机同步](docs/MOBILE.md) · [隐私说明](docs/PRIVACY.md) · [Android](android/README.md)
+[下载最新版](https://github.com/e-laniakea/FluxLine/releases/latest) · [iPhone PWA](https://e-laniakea.github.io/FluxLine/) · [使用指南](docs/QUICKSTART.md) · [手机同步](docs/MOBILE.md) · [隐私说明](docs/PRIVACY.md) · [MIT License](LICENSE)
 
 </div>
 
@@ -110,3 +110,9 @@ npm run pack:release         # 编译独立单文件 EXE 至 release/
 npm run test:release         # 校验独立 EXE 完整性与自检
 .\android\build.ps1 -RunTests # 运行 Android 单元测试并构建签名 APK
 ```
+
+---
+
+### 开源协议
+
+本项目基于 [MIT License](LICENSE) 开源；Android 二维码解码内置 ZXing Core（Apache-2.0，见 [ZXing-LICENSE.txt](android/assets/ZXing-LICENSE.txt)）。

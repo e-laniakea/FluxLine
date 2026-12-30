@@ -2,6 +2,7 @@
   "name": "fluxline-tray",
   "private": true,
   "version": "1.0.0",
+  "license": "MIT",
   "scripts": {
     "test": "node scripts/build.cjs --test",
     "test:mobile": "node tests/mobile/pwa-test.cjs",
