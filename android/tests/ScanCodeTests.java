@@ -11,7 +11,7 @@ import java.nio.file.Paths;
 import java.util.Arrays;
 
 public final class ScanCodeTests {
-    private static final String LINK = "https://e-laniakea.github.io/Laniakea/#gh=0123456789abcdef0123456789abcdef.gho_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    private static final String LINK = "https://e-laniakea.github.io/FluxLine/#gh=0123456789abcdef0123456789abcdef.gho_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private static final String LAN = "http://192.168.1.23:18667/0123456789abcdef0123456789abcdef/";
     private static final ScanCode decoder = new ScanCode();
 

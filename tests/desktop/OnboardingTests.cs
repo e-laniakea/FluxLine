@@ -125,7 +125,7 @@ namespace FluxLine {
                         var ready=panel.CloudReady;var running=panel.CloudEnabled;var link=panel.CloudLink;var user=panel.CloudUser;
                         panel.CloudReady=panel.CloudEnabled=()=>true;
                         panel.CloudUser=()=>"e-laniakea";
-                        panel.CloudLink=()=>"https://e-laniakea.github.io/Laniakea/#gh=0123456789abcdef0123456789abcdef.gho_"+new string('a',36);
+                        panel.CloudLink=()=>"https://e-laniakea.github.io/FluxLine/#gh=0123456789abcdef0123456789abcdef.gho_"+new string('a',36);
                         tray.OpenPairing();
                         Assert(Has("Android")&&Has("iPhone")&&Has("复制快捷链接")&&Has("完成")&&Has("暂停并清空快照")&&
                             !Has(".workers.dev")&&!Has("局域网共享"),"GitHub sync pairing view mismatch");

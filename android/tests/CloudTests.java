@@ -11,7 +11,7 @@ public final class CloudTests {
     private static final String TOKEN = "gho_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     private static final String GIST_ID = "0123456789abcdef0123456789abcdef";
     private static final String USER = "e-laniakea";
-    private static final String LINK = "https://e-laniakea.github.io/Laniakea/#gh=" + GIST_ID + "." + TOKEN;
+    private static final String LINK = "https://e-laniakea.github.io/FluxLine/#gh=" + GIST_ID + "." + TOKEN;
 
     private static void check(boolean valid, String reason) {
         if (!valid) throw new AssertionError(reason);

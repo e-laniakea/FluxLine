@@ -193,7 +193,7 @@ namespace FluxLine {
                 p.CloudReady=p.CloudEnabled=()=>true;
                 p.CloudUser=()=>"e-laniakea";
                 p.CloudStatus=()=>"@e-laniakea · 最近同步 15:30";
-                p.CloudLink=()=>"https://e-laniakea.github.io/Laniakea/#gh=0123456789abcdef0123456789abcdef.gho_"+new string('A',36);
+                p.CloudLink=()=>"https://e-laniakea.github.io/FluxLine/#gh=0123456789abcdef0123456789abcdef.gho_"+new string('A',36);
                 p.OpenSetup(new SetupInfo{Codex=true,Agy=true,Claude=false,Chrome=true,Profile=true},false,false);capture("settings");
                 p.SetTheme(false,false);capture("settings-light");p.SetTheme(true,false);
                 p.OpenResources();capture("settings-resources");

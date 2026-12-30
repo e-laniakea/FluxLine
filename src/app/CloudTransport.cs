@@ -13,7 +13,7 @@ namespace FluxLine {
         internal const string FileName="github-sync-v1.dpapi";
         internal const string GistFileName="fluxline-sync.json";
         internal const string GistDescription="FluxLine Quota Sync";
-        internal const string DefaultPwaOrigin="https://e-laniakea.github.io/Laniakea";
+        internal const string DefaultPwaOrigin="https://e-laniakea.github.io/FluxLine";
         internal readonly string Token,User,GistId,PwaOrigin;
         internal string Link=>PwaOrigin.TrimEnd('/')+"/#gh="+GistId+"."+Token;
 

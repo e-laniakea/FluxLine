@@ -9,7 +9,7 @@
 一屏掌握 **Claude Code**、**ChatGPT / Codex**、**Google**、**Antigravity** 与 **OpenAI API 赠金** 剩余配额  
 通过 **GitHub 私有 Gist** 零部署同步至 **Android APK** 与 **iPhone Safari PWA**
 
-[下载最新版](https://github.com/e-laniakea/Laniakea/releases/latest) · [使用指南](docs/QUICKSTART.md) · [手机同步](docs/MOBILE.md) · [隐私说明](docs/PRIVACY.md) · [Android](android/README.md)
+[下载最新版](https://github.com/e-laniakea/FluxLine/releases/latest) · [使用指南](docs/QUICKSTART.md) · [手机同步](docs/MOBILE.md) · [隐私说明](docs/PRIVACY.md) · [Android](android/README.md)
 
 </div>
 
@@ -64,7 +64,7 @@
 
 ### 快速开始
 
-1. **Windows 电脑**：从 [Releases](https://github.com/e-laniakea/Laniakea/releases/latest) 下载 `FluxLine-1.0.0-win-x64.exe` 双击运行。
+1. **Windows 电脑**：从 [Releases](https://github.com/e-laniakea/FluxLine/releases/latest) 下载 `FluxLine-1.0.0-win-x64.exe` 双击运行。
 2. **手机同步（可选）**：在电脑托盘点击 **「手机同步」** 登录 GitHub；Android 安装 `FluxLine-1.0.0-Android.apk` 点「使用 GitHub 一键登录」（或扫码），iPhone 直接相机扫码在 Safari 中「添加到主屏幕」即可（详见 [手机同步指南](docs/MOBILE.md)）。
 
 ### 支持的数据来源

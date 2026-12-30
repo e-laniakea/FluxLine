@@ -18,7 +18,7 @@ FluxLine `1.0.0` 通过你自己的 **GitHub 私有 Gist（`fluxline-sync.json`�
 3. 登录凭据存储在 Android Keystore 硬件加密区，支持 5G/Wi-Fi 随时查看并点击顶部 **「刷新」** 远程触发电脑采集。
 
 ### Apple / iPhone（Safari PWA，免装包免越狱）
-1. 静态页面位于仓库 `mobile/` 目录，可直接通过 GitHub Pages（如 `https://e-laniakea.github.io/Laniakea/`）或任意静态托管发布。
+1. 静态页面位于仓库 `mobile/` 目录，可直接通过 GitHub Pages（如 `https://e-laniakea.github.io/FluxLine/`）或任意静态托管发布。
 2. 用 iPhone 系统相机扫描电脑端「手机同步」页面中的二维码（或直接打开页面粘贴同步口令）：
    - 快捷链接的 `#gh=...` 片段仅在 Safari 本地解析，**绝不会发送给任何服务器**，登录完成后自动从地址栏擦除。
 3. 在 Safari 点击底部 **「分享」→「添加到主屏幕」**，即可获得带有棱镜五角星图标的全屏原生风格 App。
